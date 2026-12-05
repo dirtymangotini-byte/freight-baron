@@ -1046,7 +1046,9 @@
       if (event.target.closest("#ledger-prestige")) confirmPrestige();
     });
 
-    $("#btn-new-line").addEventListener("click", () => openRoutePicker());
+    // Guarded so an index.html cached from before the picker existed still boots.
+    const newLine = $("#btn-new-line");
+    if (newLine) newLine.addEventListener("click", () => openRoutePicker());
     $("#btn-prestige").addEventListener("click", confirmPrestige);
     $("#btn-reset").addEventListener("click", confirmReset);
 
