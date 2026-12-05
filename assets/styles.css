@@ -1020,6 +1020,47 @@ button {
   }
 }
 
+/* --------------------------------------------------------- line picker */
+
+.btn-new-line {
+  flex: 0 0 auto;
+  margin-left: 10px;
+  white-space: nowrap;
+}
+
+.picker {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+
+.picker label {
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.picker select {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #0a141e;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.picker select:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+
 /* ------------------------------------------------------------ responsive */
 
 @media (max-width: 1080px) {
@@ -1028,53 +1069,300 @@ button {
   }
 }
 
-@media (max-width: 880px) {
-  body {
-    overflow: auto;
-  }
+/* Phones and small tablets: a fixed shell of header, map, tabs and panel. */
 
-  .app {
-    height: auto;
-    min-height: 100dvh;
+@media (max-width: 900px) {
+  body {
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
   }
 
   .topbar {
-    flex-wrap: wrap;
-    gap: 10px 14px;
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
   }
 
-  .readouts {
-    order: 3;
-    width: 100%;
-    margin-left: 0;
+  .brand {
+    flex: 1 1 auto;
+    gap: 8px;
+    min-width: 0;
+    overflow: hidden;
   }
 
-  .readout {
-    flex: 1;
+  .brand-text {
     min-width: 0;
   }
 
-  .layout {
-    grid-template-columns: 1fr;
+  .brand h1 {
+    font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
-  .map-panel {
-    padding: 12px;
-    height: 62vh;
-    min-height: 340px;
-  }
-
-  .sidebar {
-    border-left: none;
-    border-top: 1px solid var(--line);
-  }
-
-  .panel {
-    overflow: visible;
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    font-size: 11px;
   }
 
   .brand-sub {
     display: none;
+  }
+
+  .readouts {
+    flex: 0 0 auto;
+    gap: 6px;
+    margin-left: auto;
+  }
+
+  .readout {
+    flex: 0 0 auto;
+    min-width: 0;
+    padding: 4px 9px;
+    white-space: nowrap;
+  }
+
+  .topbar-actions {
+    flex: 0 0 auto;
+  }
+
+  .readout-label {
+    font-size: 8.5px;
+    letter-spacing: 0.08em;
+  }
+
+  .readout strong {
+    font-size: 13.5px;
+  }
+
+  /* Floating the company needs room for a sentence — it lives in the ledger. */
+  #btn-prestige {
+    display: none;
+  }
+
+  .btn-icon {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+  }
+
+  .layout {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .map-panel {
+    flex: 0 0 auto;
+    padding: 6px 10px;
+    gap: 6px;
+  }
+
+  .map-head {
+    min-height: 32px;
+    gap: 8px;
+  }
+
+  .map-hint {
+    font-size: 11.5px;
+    line-height: 1.3;
+  }
+
+  .map-chip {
+    display: none;
+  }
+
+  .btn-new-line {
+    min-height: 38px;
+    margin-left: auto;
+    padding: 5px 12px;
+    font-size: 11.5px;
+  }
+
+  /* The world is 2:1, so let the map take exactly its natural height instead
+     of stretching it into a letterbox on a tall phone screen. */
+  .map-wrap {
+    flex: 0 0 auto;
+    aspect-ratio: 1000 / 501;
+    border-radius: 12px;
+  }
+
+  /* The legend costs two lines on a phone; the ledger explains rivals. */
+  .map-foot {
+    display: none;
+  }
+
+  .sidebar {
+    flex: 1 1 auto;
+    min-height: 0;
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+
+  .tabs {
+    gap: 4px;
+    padding: 6px 8px 0;
+    background: var(--bg-2);
+  }
+
+  .tab {
+    min-height: 42px;
+    padding: 0 10px;
+  }
+
+  .panel {
+    gap: 10px;
+    padding: 10px 10px calc(16px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Thumbs are imprecise: fatter dots, bolder labels, no hover-only affordance. */
+  .town {
+    touch-action: manipulation;
+  }
+
+  .town .town-dot {
+    r: 13;
+  }
+
+  .town .town-halo {
+    r: 24;
+  }
+
+  .town .town-icon {
+    font-size: 19px;
+  }
+
+  .town .town-label {
+    font-size: 22px;
+    stroke-width: 4.5px;
+  }
+
+  .town .town-sub {
+    display: none;
+  }
+
+  .town.is-selected .town-label {
+    font-size: 22px;
+  }
+
+  .route-card:hover {
+    transform: none;
+  }
+
+  .btn {
+    min-height: 44px;
+    padding: 0 16px;
+  }
+
+  .btn-small {
+    min-height: 38px;
+  }
+
+  .btn-danger {
+    height: 44px;
+  }
+
+  .route-actions .btn-danger {
+    flex: 0 0 44px;
+    width: 44px;
+  }
+
+  .cargo-row,
+  .route-note,
+  .tech-desc,
+  .ledger-note {
+    font-size: 12px;
+  }
+}
+
+/* Landscape phones: give the map the leftover height instead. */
+
+@media (max-width: 900px) and (orientation: landscape) {
+  .layout {
+    flex-direction: row;
+  }
+
+  .map-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .map-wrap {
+    flex: 1 1 auto;
+    aspect-ratio: auto;
+  }
+
+  .sidebar {
+    flex: 0 0 46%;
+    border-left: 1px solid var(--line);
+  }
+
+  .panel {
+    padding-bottom: 10px;
+  }
+}
+
+/* Dialogs become bottom sheets on phones. */
+
+@media (max-width: 640px) {
+  .modal-backdrop {
+    place-items: end center;
+    padding: 0;
+  }
+
+  .modal {
+    width: 100%;
+    max-height: 90dvh;
+    overflow-y: auto;
+    border-radius: 18px 18px 0 0;
+    padding: 18px 16px calc(14px + env(safe-area-inset-bottom));
+    animation: sheet-rise 0.22s ease-out;
+  }
+
+  .modal h2 {
+    font-size: 19px;
+  }
+
+  .modal-body .rows .row {
+    font-size: 13px;
+  }
+
+  .modal-actions {
+    position: sticky;
+    bottom: 0;
+    gap: 8px;
+    margin-top: 14px;
+    padding: 10px 0 0;
+    background: linear-gradient(180deg, rgba(11, 19, 27, 0) 0%, var(--bg-2) 45%);
+  }
+
+  .modal-actions .btn {
+    flex: 1 1 0;
+    min-height: 46px;
+  }
+
+  .toasts {
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    transform: none;
+  }
+
+  .toast {
+    max-width: 100%;
+    text-align: center;
+  }
+}
+
+@keyframes sheet-rise {
+  from {
+    transform: translateY(18px);
+    opacity: 0;
   }
 }
 
