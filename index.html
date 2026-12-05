@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Freight Baron — Idle Transport Tycoon</title>
+<meta name="description" content="Link towns, buy vehicles and grow a freight empire that keeps earning while you are away." />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🚚</text></svg>" />
+<link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">FB</span>
+      <div class="brand-text">
+        <h1>Freight Baron</h1>
+        <p class="brand-sub">Idle Transport Tycoon</p>
+      </div>
+    </div>
+
+    <div class="readouts">
+      <div class="readout">
+        <span class="readout-label">Cash</span>
+        <strong id="stat-cash">$0</strong>
+      </div>
+      <div class="readout">
+        <span class="readout-label">Income</span>
+        <strong id="stat-income" class="pos">$0/s</strong>
+      </div>
+      <div class="readout readout-hide-sm">
+        <span class="readout-label">Network</span>
+        <strong id="stat-network">0 routes</strong>
+      </div>
+      <div class="readout readout-hide-sm">
+        <span class="readout-label">Shares</span>
+        <strong id="stat-shares">0 · +0%</strong>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="btn-prestige" class="btn btn-ghost" type="button" title="Reset your network for permanent shares">Go Public</button>
+      <button id="btn-reset" class="btn btn-icon" type="button" title="Erase save">⟲</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="map-panel">
+      <div class="map-head">
+        <p id="map-hint" class="map-hint">Click a town to start a route.</p>
+        <div class="map-chip" id="map-chip">14 towns · 0 links</div>
+      </div>
+
+      <div class="map-wrap">
+        <svg id="map" viewBox="0 0 1000 640" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of your freight network">
+          <defs>
+            <radialGradient id="sea" cx="50%" cy="42%" r="78%">
+              <stop offset="0%" stop-color="#122330" />
+              <stop offset="100%" stop-color="#070d13" />
+            </radialGradient>
+            <pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse">
+              <path d="M50 0H0V50" fill="none" stroke="#1a3140" stroke-width="1" />
+            </pattern>
+            <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="34" />
+            </filter>
+            <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
+              <feGaussianBlur stdDeviation="3.6" result="b" />
+              <feMerge>
+                <feMergeNode in="b" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+
+          <rect width="1000" height="640" fill="url(#sea)" />
+
+          <g class="landmass" filter="url(#soft)">
+            <ellipse cx="400" cy="330" rx="360" ry="255" fill="#13323c" opacity="0.55" />
+            <ellipse cx="250" cy="290" rx="200" ry="200" fill="#0f2b36" opacity="0.5" />
+            <ellipse cx="770" cy="220" rx="230" ry="180" fill="#143440" opacity="0.42" />
+            <ellipse cx="660" cy="500" rx="250" ry="140" fill="#122f39" opacity="0.38" />
+            <ellipse cx="900" cy="330" rx="150" ry="200" fill="#102c36" opacity="0.35" />
+          </g>
+
+          <rect width="1000" height="640" fill="url(#grid)" opacity="0.35" />
+
+          <g id="map-routes"></g>
+          <g id="map-towns"></g>
+        </svg>
+      </div>
+
+      <p class="map-foot">
+        <span class="legend-dot"></span> Longer hauls and bigger towns pay more per vehicle.
+      </p>
+    </section>
+
+    <aside class="sidebar">
+      <div class="tabs" role="tablist" aria-label="Panels">
+        <button class="tab is-active" type="button" role="tab" data-tab="network" aria-selected="true">Network</button>
+        <button class="tab" type="button" role="tab" data-tab="tech" aria-selected="false">R&amp;D</button>
+        <button class="tab" type="button" role="tab" data-tab="stats" aria-selected="false">Ledger</button>
+      </div>
+
+      <div class="panel" id="panel-network" role="tabpanel"></div>
+      <div class="panel hidden" id="panel-tech" role="tabpanel"></div>
+      <div class="panel hidden" id="panel-stats" role="tabpanel"></div>
+    </aside>
+  </main>
+</div>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<div id="modal-root"></div>
+
+<script src="assets/data.js"></script>
+<script src="assets/game.js"></script>
+<script src="assets/ui.js"></script>
+</body>
+</html>
