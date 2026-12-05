@@ -1,0 +1,59 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "assets/**"
+      - "android/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Sync web build into app assets
+        run: bash android/sync-web.sh
+
+      - name: Assemble debug APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Collect APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk freight-baron.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: freight-baron-apk
+          path: freight-baron.apk
+          if-no-files-found: error
+
+      - name: Publish to the android-latest release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: Freight Baron — Android APK
+          body: |
+            Debug-signed build of Freight Baron for Android 8.0 (API 26) and newer.
+
+            Install `freight-baron.apk` on your phone (allow installing from unknown sources).
+            The app runs entirely offline and keeps your save on the device.
+          files: freight-baron.apk
+          fail_on_unmatched_files: true
