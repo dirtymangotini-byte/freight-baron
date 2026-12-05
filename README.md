@@ -1,7 +1,7 @@
 # Freight Baron 🚚
 
-An idle transport tycoon you can play in the browser. Link towns, buy vehicles, research better
-freight, and let the network keep earning while you are away.
+An idle transport tycoon you can play in the browser. Link real cities, buy vehicles, research
+better freight, and let the network keep earning while you are away.
 
 **Play:** https://dirtymangotini-byte.github.io/freight-baron/
 
@@ -10,8 +10,9 @@ freight, and let the network keep earning while you are away.
 
 ## How it works
 
-- **Open lines between towns.** Click a town on the map, then a second town. Longer hauls and
-  bigger towns pay more per vehicle. Each new line includes its first vehicle.
+- **Open lines between real cities.** Click a city on the map, then a second city. Distances are
+  great-circle kilometres between the real coordinates, and longer hauls plus bigger markets pay
+  more per vehicle. Each new line includes its first vehicle.
 - **Fill the slots.** Every line has a fixed number of vehicle slots based on its distance
   (longer lines hold more). Vehicles are bought in the sidebar, cheapest first.
 - **Refit as you upgrade.** Research unlocks Road Trains, Freight Trains, Diesel Expresses,
@@ -25,6 +26,13 @@ freight, and let the network keep earning while you are away.
   efficiency, reported on your return.
 
 Progress saves to `localStorage` every five seconds and when the tab closes.
+
+## The map
+
+The sixteen stops are real cities at their real coordinates — Rotterdam to Singapore, Chicago to
+Sydney — drawn on a Mercator world map. Coastlines come from [Natural Earth](https://www.naturalearthdata.com/)
+1:110m land (public domain), clipped to 56°S–74°N and baked into `assets/world.js`, so the page
+still needs no network access and no map library.
 
 ## Running locally
 
@@ -71,7 +79,8 @@ Everything needed is committed at the repository root.
 ```
 index.html              markup, map canvas, panels
 assets/styles.css       theme and layout
-assets/data.js          towns, vehicle tiers, research tree, tuning constants
+assets/data.js          cities, projection, vehicle tiers, research tree, tuning constants
+assets/world.js         baked Natural Earth coastline for the map
 assets/game.js          economy, save/load, prestige
 assets/ui.js            map rendering, panels, modals, input
 android/                WebView app (Java), built by GitHub Actions

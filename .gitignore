@@ -12,3 +12,4 @@ android/app/src/main/assets/www/
 *.apk
 *.aab
 dist/
+artifacts/

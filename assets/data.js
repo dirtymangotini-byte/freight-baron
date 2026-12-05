@@ -10,23 +10,55 @@
     city: { label: "City", icon: "🏙️" },
   };
 
-  // x/y are map coordinates in a 1000x640 viewBox.
-  const TOWNS = [
-    { id: "port-haven", name: "Port Haven", type: "port", x: 152, y: 438, value: 1.5 },
-    { id: "millbrook", name: "Millbrook", type: "farm", x: 258, y: 322, value: 1.0 },
-    { id: "ironvale", name: "Ironvale", type: "mine", x: 212, y: 190, value: 1.2 },
-    { id: "kingsford", name: "Kingsford", type: "city", x: 392, y: 424, value: 1.6 },
-    { id: "cinder-flats", name: "Cinder Flats", type: "mine", x: 356, y: 158, value: 1.0 },
-    { id: "rivermouth", name: "Rivermouth", type: "port", x: 528, y: 496, value: 1.4 },
-    { id: "oakstead", name: "Oakstead", type: "farm", x: 512, y: 250, value: 1.1 },
-    { id: "anvil-hill", name: "Anvil Hill", type: "factory", x: 640, y: 348, value: 1.5 },
-    { id: "northgate", name: "Northgate", type: "city", x: 694, y: 172, value: 1.5 },
-    { id: "silica-sands", name: "Silica Sands", type: "mine", x: 772, y: 452, value: 0.9 },
-    { id: "grand-central", name: "Grand Central", type: "city", x: 856, y: 306, value: 2.0 },
-    { id: "frostpeak", name: "Frostpeak", type: "mine", x: 852, y: 132, value: 1.0 },
-    { id: "sunhaven", name: "Sunhaven", type: "port", x: 676, y: 528, value: 1.3 },
-    { id: "lakemoor", name: "Lakemoor", type: "farm", x: 428, y: 534, value: 1.0 },
+  // The map is a Mercator projection cropped to the latitudes the network uses.
+  // assets/world.js ships the coastline drawn in exactly this coordinate space.
+  const MAP = {
+    width: 1000,
+    height: 501,
+    latTop: 74,
+    latBottom: -56,
+    lonLeft: -180,
+    lonRight: 180,
+  };
+
+  const mercator = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+  const MERC_TOP = mercator(MAP.latTop);
+  const MERC_BOTTOM = mercator(MAP.latBottom);
+
+  function project(lat, lon) {
+    return {
+      x: ((lon - MAP.lonLeft) / (MAP.lonRight - MAP.lonLeft)) * MAP.width,
+      y: ((MERC_TOP - mercator(lat)) / (MERC_TOP - MERC_BOTTOM)) * MAP.height,
+    };
+  }
+
+  // Real cities at their real coordinates. `value` is the size of their market.
+  // labelAnchor / labelDx / labelDy nudge crowded labels without moving markers.
+  const CITIES = [
+    { id: "rotterdam", name: "Rotterdam", type: "port", lat: 51.92, lon: 4.48, value: 1.5 },
+    { id: "moscow", name: "Moscow", type: "city", lat: 55.75, lon: 37.62, value: 1.6 },
+    { id: "new-york", name: "New York", type: "city", lat: 40.71, lon: -74.01, value: 2.0,
+      labelAnchor: "start", labelDx: 9 },
+    { id: "chicago", name: "Chicago", type: "factory", lat: 41.88, lon: -87.63, value: 1.5,
+      labelAnchor: "end", labelDx: -9 },
+    { id: "los-angeles", name: "Los Angeles", type: "port", lat: 34.05, lon: -118.24, value: 1.5 },
+    { id: "sao-paulo", name: "São Paulo", type: "city", lat: -23.55, lon: -46.63, value: 1.6 },
+    { id: "santiago", name: "Santiago", type: "mine", lat: -33.45, lon: -70.67, value: 1.2 },
+    { id: "lagos", name: "Lagos", type: "port", lat: 6.52, lon: 3.38, value: 1.3 },
+    { id: "nairobi", name: "Nairobi", type: "farm", lat: -1.29, lon: 36.82, value: 1.1 },
+    { id: "johannesburg", name: "Johannesburg", type: "mine", lat: -26.2, lon: 28.05, value: 1.3 },
+    { id: "dubai", name: "Dubai", type: "port", lat: 25.2, lon: 55.27, value: 1.4 },
+    { id: "singapore", name: "Singapore", type: "port", lat: 1.35, lon: 103.82, value: 1.6 },
+    { id: "shanghai", name: "Shanghai", type: "factory", lat: 31.23, lon: 121.47, value: 1.7,
+      labelAnchor: "end", labelDx: -8 },
+    { id: "tokyo", name: "Tokyo", type: "city", lat: 35.68, lon: 139.69, value: 1.9,
+      labelAnchor: "start", labelDx: 8 },
+    { id: "perth", name: "Perth", type: "mine", lat: -31.95, lon: 115.86, value: 1.1 },
+    { id: "sydney", name: "Sydney", type: "city", lat: -33.87, lon: 151.21, value: 1.6 },
   ];
+
+  // x/y are map coordinates in the MAP.width × MAP.height viewBox.
+  const TOWNS = CITIES.map((city) => ({ ...city, ...project(city.lat, city.lon) }));
 
   // A vehicle is defined by its per-vehicle base rate at 1 km and town value 1.
   const TIERS = [
@@ -63,13 +95,16 @@
 
   const CONFIG = {
     startingCash: 5000,
-    saveKey: "freight-baron-save-v1",
-    // Route cost = baseCost * km ^ exponent
+    saveKey: "freight-baron-save-v2",
+    // Line survey = routeBaseCost * (distance in km / routeCostKm) ^ routeCostExponent
     routeBaseCost: 80,
+    routeCostKm: 200,
     routeCostExponent: 1.25,
-    // Slots per route = 1 + floor(km / slotKm) + technology bonus
-    slotKm: 6,
+    // Vehicle slots = 1 + floor(km / slotKm) + technology bonus
+    slotKm: 1200,
     maxSlots: 12,
+    // Distance bonus = 1 + km / distanceBonusKm
+    distanceBonusKm: 3000,
     // Each extra vehicle on the same route costs this much more.
     vehicleCostGrowth: 1.15,
     // Fraction of base price charged to refit every vehicle on a route.
@@ -81,5 +116,5 @@
     offlineEfficiency: 0.6,
   };
 
-  global.FB_DATA = { TOWNS, TOWN_TYPES, TIERS, TECHS, CONFIG };
+  global.FB_DATA = { MAP, project, TOWNS, TOWN_TYPES, TIERS, TECHS, CONFIG };
 })(window);
