@@ -8,6 +8,10 @@
 
   const $ = (selector) => document.querySelector(selector);
   const UNITS = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc"];
+  const narrowScreen =
+    typeof global.matchMedia === "function"
+      ? global.matchMedia("(max-width: 900px)")
+      : { matches: false, addEventListener() {}, removeEventListener() {} };
 
   let selectedTown = null;
   let activeTab = "network";
@@ -203,7 +207,9 @@
     const dx = t.labelDx || 0;
     const dy = t.labelDy || 0;
     const sub = `${type.name}${links ? ` · ${links} link${links === 1 ? "" : "s"}` : ""}`;
-    return `<g class="town${selected ? " is-selected" : ""}${t.industry ? " has-industry" : ""}" data-town="${t.id}"
+    return `<g class="town${selected ? " is-selected" : ""}${t.industry ? " has-industry" : ""}${
+      links ? " has-link" : ""
+    }" data-town="${t.id}"
         transform="translate(${t.x.toFixed(1)} ${t.y.toFixed(1)})" tabindex="0" role="button"
         aria-label="${t.name}, ${type.name}, ${links} link${links === 1 ? "" : "s"}">
       <circle class="town-select-ring" r="13"></circle>
@@ -256,15 +262,16 @@
     const chip = $("#map-chip");
     if (!hint) return;
 
+    const verb = narrowScreen.matches ? "Tap" : "Click";
     if (selectedTown) {
       const t = Game.town(selectedTown);
-      hint.innerHTML = `<strong>${t.name}</strong> selected — click another city to open a line.`;
+      hint.innerHTML = `<strong>${t.name}</strong> selected — ${verb.toLowerCase()} another city for a line.`;
       hint.classList.add("is-armed");
     } else if (Game.state.routes.length === 0) {
-      hint.innerHTML = "Click a city to start a route.";
+      hint.innerHTML = `${verb} a city, or use + New line.`;
       hint.classList.remove("is-armed");
     } else {
-      hint.innerHTML = "Click a city to add another link.";
+      hint.innerHTML = `${verb} a city to add a link.`;
       hint.classList.remove("is-armed");
     }
 
@@ -272,6 +279,28 @@
       const vehicles = Game.state.routes.reduce((sum, route) => sum + route.vehicles.length, 0);
       chip.textContent = `${TOWNS.length} cities · ${Game.state.routes.length} lines · ${vehicles} vehicles`;
     }
+  }
+
+  // Fingers are imprecise, so a tap lands on the nearest city within 34px.
+  function townAtPoint(event) {
+    const svg = $("#map");
+    if (!svg) return null;
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const scale = Math.min(rect.width / MAP.width, rect.height / MAP.height);
+    const left = rect.left + (rect.width - MAP.width * scale) / 2;
+    const top = rect.top + (rect.height - MAP.height * scale) / 2;
+    const x = (event.clientX - left) / scale;
+    const y = (event.clientY - top) / scale;
+    const reach = (narrowScreen.matches ? 34 : 16) / scale;
+
+    let best = null;
+    for (const t of TOWNS) {
+      const distance = Math.hypot(t.x - x, t.y - y);
+      if (distance > reach) continue;
+      if (!best || distance < best.distance) best = { id: t.id, distance };
+    }
+    return best ? best.id : null;
   }
 
   function selectTown(townId) {
@@ -363,6 +392,95 @@
           },
         },
       ],
+    });
+  }
+
+  /* ------------------------------------------------------- line builder */
+
+  function pickerOptions(selectedId) {
+    return TOWNS.map((t) => {
+      const type = cityType(t);
+      return `<option value="${t.id}"${t.id === selectedId ? " selected" : ""}>${type.icon} ${t.name} — ${type.name}</option>`;
+    }).join("");
+  }
+
+  function pickerPreview(fromId, toId) {
+    const host = $("#picker-preview");
+    const modal = $(".modal");
+    const open = modal && modal.querySelector(".modal-actions .btn-primary");
+    if (!host) return;
+
+    const info = Game.buildInfo(fromId, toId);
+    if (!info.ok) {
+      host.innerHTML = `<p class="modal-note is-bad">${info.reason}</p>`;
+      if (open) {
+        open.disabled = true;
+        open.textContent = "Nothing to trade";
+      }
+      return;
+    }
+
+    const perRun = (info.outEst ? info.outEst.perRun : 0) + (info.backEst ? info.backEst.perRun : 0);
+    host.innerHTML = `<div class="rows">
+        <div class="row"><span>Distance</span><strong>${formatKm(info.km)} km</strong></div>
+        ${flowRow("Outbound", info.out, info.outEst, "→")}
+        ${flowRow("Return", info.back, info.backEst, "←")}
+        <div class="row"><span>Per round trip</span><strong>${money(perRun)}</strong></div>
+        <div class="row"><span>Total cost</span><strong>${money(info.total)}</strong></div>
+      </div>`;
+
+    if (open) {
+      open.disabled = !info.affordable;
+      open.textContent = info.affordable
+        ? `Open line · ${money(info.total)}`
+        : `Need ${money(info.total - Game.state.cash)} more`;
+    }
+  }
+
+  function openRoutePicker() {
+    const opening = bestManualOpening();
+    const first = opening ? opening.a.id : TOWNS[0].id;
+    let second = opening ? opening.b.id : TOWNS[1].id;
+    if (second === first) second = TOWNS.find((t) => t.id !== first).id;
+
+    openModal({
+      kicker: "New freight line",
+      title: "Open a line",
+      body: `<div class="picker">
+          <label for="picker-from">Loads at</label>
+          <select id="picker-from">${pickerOptions(first)}</select>
+          <label for="picker-to">Delivers to</label>
+          <select id="picker-to">${pickerOptions(second)}</select>
+        </div>
+        <div id="picker-preview"></div>`,
+      actions: [
+        { label: "Cancel" },
+        {
+          label: "Open line",
+          variant: "primary",
+          onClick: (close) => {
+            const from = $("#picker-from").value;
+            const to = $("#picker-to").value;
+            const result = Game.buildRoute(from, to);
+            if (!result.ok) {
+              toast(result.message, "bad");
+              return;
+            }
+            close();
+            routeRefs.clear();
+            renderAll();
+            toast(result.message, "good");
+          },
+        },
+      ],
+      onMount: (backdrop) => {
+        const from = backdrop.querySelector("#picker-from");
+        const to = backdrop.querySelector("#picker-to");
+        const update = () => pickerPreview(from.value, to.value);
+        from.addEventListener("change", update);
+        to.addEventListener("change", update);
+        pickerPreview(from.value, to.value);
+      },
     });
   }
 
@@ -886,7 +1004,8 @@
   function wire() {
     $("#map").addEventListener("click", (event) => {
       const townNode = event.target.closest(".town");
-      if (townNode) selectTown(townNode.dataset.town);
+      const townId = townNode ? townNode.dataset.town : townAtPoint(event);
+      if (townId) selectTown(townId);
       else if (selectedTown) {
         selectedTown = null;
         renderMap();
@@ -927,6 +1046,7 @@
       if (event.target.closest("#ledger-prestige")) confirmPrestige();
     });
 
+    $("#btn-new-line").addEventListener("click", () => openRoutePicker());
     $("#btn-prestige").addEventListener("click", confirmPrestige);
     $("#btn-reset").addEventListener("click", confirmReset);
 
