@@ -2,3 +2,13 @@
 node_modules/
 *.log
 .env
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/www/
+*.apk
+*.aab
+dist/
