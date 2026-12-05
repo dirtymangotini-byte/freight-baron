@@ -2,7 +2,7 @@
 (function (global) {
   "use strict";
 
-  const { TOWNS, TOWN_TYPES, TIERS, TECHS, CONFIG } = global.FB_DATA;
+  const { MAP, project, TOWNS, TOWN_TYPES, TIERS, TECHS, CONFIG } = global.FB_DATA;
   const Game = global.Game;
 
   const $ = (selector) => document.querySelector(selector);
@@ -38,6 +38,10 @@
     if (value >= 100) return `$${value.toFixed(0)}/s`;
     if (value >= 10) return `$${value.toFixed(1)}/s`;
     return `$${value.toFixed(2)}/s`;
+  }
+
+  function formatKm(km) {
+    return Math.round(km).toLocaleString("en-US");
   }
 
   function duration(seconds) {
@@ -132,19 +136,42 @@
     return Game.state.routes.filter((route) => route.a === townId || route.b === townId).length;
   }
 
+  function renderWorld() {
+    const land = $("#map-land");
+    if (land && global.FB_WORLD) land.innerHTML = `<path d="${global.FB_WORLD.path}"></path>`;
+
+    const grid = $("#map-grid");
+    if (!grid || grid.childElementCount) return;
+    let markup = "";
+    for (let lon = -150; lon <= 150; lon += 30) {
+      const x = project(0, lon).x.toFixed(1);
+      markup += `<line x1="${x}" y1="0" x2="${x}" y2="${MAP.height}"></line>`;
+    }
+    for (let lat = -30; lat <= 60; lat += 30) {
+      const y = project(lat, 0).y.toFixed(1);
+      markup += `<line x1="0" y1="${y}" x2="${MAP.width}" y2="${y}"></line>`;
+    }
+    grid.innerHTML = markup;
+  }
+
   function townMarkup(t) {
     const type = TOWN_TYPES[t.type];
     const links = townLinks(t.id);
     const selected = selectedTown === t.id;
+    const anchor = t.labelAnchor || "middle";
+    const dx = t.labelDx || 0;
+    const dy = t.labelDy || 0;
     return `<g class="town${selected ? " is-selected" : ""}" data-town="${t.id}"
-        transform="translate(${t.x} ${t.y})" tabindex="0" role="button"
+        transform="translate(${t.x.toFixed(1)} ${t.y.toFixed(1)})" tabindex="0" role="button"
         aria-label="${t.name}, ${type.label}, ${links} link${links === 1 ? "" : "s"}">
       <circle class="town-select-ring" r="13"></circle>
       <circle class="town-halo" r="17"></circle>
       <circle class="town-dot" r="6.5"></circle>
       <text class="town-icon" y="-23">${type.icon}</text>
-      <text class="town-label" y="32">${t.name}</text>
-      <text class="town-sub" y="45">${type.label}${links ? ` · ${links} link${links === 1 ? "" : "s"}` : ""}</text>
+      <text class="town-label" x="${dx}" y="${32 + dy}" text-anchor="${anchor}">${t.name}</text>
+      <text class="town-sub" x="${dx}" y="${45 + dy}" text-anchor="${anchor}">${type.label}${
+        links ? ` · ${links} link${links === 1 ? "" : "s"}` : ""
+      }</text>
     </g>`;
   }
 
@@ -190,19 +217,19 @@
 
     if (selectedTown) {
       const t = Game.town(selectedTown);
-      hint.innerHTML = `<strong>${t.name}</strong> selected — click another town to open a line.`;
+      hint.innerHTML = `<strong>${t.name}</strong> selected — click another city to open a line.`;
       hint.classList.add("is-armed");
     } else if (Game.state.routes.length === 0) {
-      hint.innerHTML = "Click a town to start a route.";
+      hint.innerHTML = "Click a city to start a route.";
       hint.classList.remove("is-armed");
     } else {
-      hint.innerHTML = "Click a town to add another link.";
+      hint.innerHTML = "Click a city to add another link.";
       hint.classList.remove("is-armed");
     }
 
     if (chip) {
       const vehicles = Game.state.routes.reduce((sum, route) => sum + route.vehicles.length, 0);
-      chip.textContent = `${TOWNS.length} towns · ${Game.state.routes.length} links · ${vehicles} vehicles`;
+      chip.textContent = `${TOWNS.length} cities · ${Game.state.routes.length} links · ${vehicles} vehicles`;
     }
   }
 
@@ -242,9 +269,9 @@
       kicker: "New freight line",
       title: `${info.a.name} ↔ ${info.b.name}`,
       body: `<div class="rows">
-          <div class="row"><span>Distance</span><strong>${info.km.toFixed(1)} km</strong></div>
-          <div class="row"><span>Distance bonus</span><strong>×${(1 + info.km / 10).toFixed(1)}</strong></div>
-          <div class="row"><span>Town value</span><strong>×${((info.a.value + info.b.value) / 2).toFixed(2)}</strong></div>
+          <div class="row"><span>Distance</span><strong>${formatKm(info.km)} km</strong></div>
+          <div class="row"><span>Distance bonus</span><strong>×${Game.distanceBonus(info.km).toFixed(1)}</strong></div>
+          <div class="row"><span>Market value</span><strong>×${((info.a.value + info.b.value) / 2).toFixed(2)}</strong></div>
           <div class="row"><span>Vehicle slots</span><strong>${info.slots}</strong></div>
           <div class="row"><span>Line survey</span><strong>${money(info.lineCost)}</strong></div>
           <div class="row"><span>First ${tier.name}</span><strong>${money(info.firstVehicle)}</strong></div>
@@ -325,11 +352,11 @@
         <div class="route-rate"><span data-rate>${money(stats.rate)}</span><span>/s</span></div>
       </header>
       <div class="route-meta">
-        <span>${stats.km.toFixed(1)} km</span>
+        <span>${formatKm(stats.km)} km</span>
         <span class="sep"></span>
         <span>${stats.count}/${stats.slots} vehicles</span>
         <span class="sep"></span>
-        <span>×${(1 + stats.km / 10).toFixed(1)} distance</span>
+        <span>×${Game.distanceBonus(stats.km).toFixed(1)} distance</span>
       </div>
       <div class="route-vehicles">${chips}</div>
       <div class="route-actions">
@@ -351,7 +378,7 @@
       const cheapest = cheapestOpening();
       panel.innerHTML = `<div class="empty-state">
           <strong>Your company owns nothing yet</strong>
-          Pick a town on the map, then a second town, to open your first freight line.
+          Pick a city on the map, then a second city, to open your first freight line.
           ${cheapest ? `The cheapest start is about <b>${money(cheapest.cost)}</b>.` : ""}
         </div>${tierBanner()}`;
       routeRefs.clear();
@@ -543,6 +570,7 @@
   }
 
   function renderAll() {
+    renderWorld();
     renderMap();
     setHint();
     if (activeTab === "network") renderNetwork();
