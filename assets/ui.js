@@ -2,7 +2,8 @@
 (function (global) {
   "use strict";
 
-  const { MAP, project, TOWNS, TOWN_TYPES, TIERS, TECHS, CONFIG } = global.FB_DATA;
+  const { MAP, project, TOWNS, CARGO, INDUSTRIES, TIERS, TECHS, RIVALS, OFFICE, CONFIG } =
+    global.FB_DATA;
   const Game = global.Game;
 
   const $ = (selector) => document.querySelector(selector);
@@ -13,6 +14,9 @@
   let tickedAt = 0;
   let routeRefs = new Map();
   let techRefs = [];
+  let arrivalClock = 0;
+  let liveClock = 0;
+  let rivalClock = 0;
 
   /* --------------------------------------------------------- formatting */
 
@@ -33,6 +37,12 @@
     return `${sign}$${n.toFixed(digits)}${UNITS[unit]}`;
   }
 
+  function price(value) {
+    if (!Number.isFinite(value)) return "$∞";
+    if (value >= 1000) return money(value);
+    return `$${value.toFixed(value < 10 ? 2 : 0)}`;
+  }
+
   function perSecond(value) {
     if (value >= 1000) return `${money(value)}/s`;
     if (value >= 100) return `$${value.toFixed(0)}/s`;
@@ -51,6 +61,19 @@
     if (hours > 0) return `${hours}h ${minutes}m`;
     if (minutes > 0) return `${minutes}m ${total % 60}s`;
     return `${total}s`;
+  }
+
+  function cargoName(id) {
+    return CARGO[id] ? CARGO[id].name : id;
+  }
+
+  function cargoIcon(id) {
+    return CARGO[id] ? CARGO[id].icon : "📦";
+  }
+
+  function cityType(city) {
+    if (city.industry) return INDUSTRIES[city.industry];
+    return { name: "Market", icon: "🏙️" };
   }
 
   /* -------------------------------------------------------------- toasts */
@@ -154,24 +177,41 @@
     grid.innerHTML = markup;
   }
 
+  function renderRivals() {
+    const layer = $("#map-rivals");
+    if (!layer) return;
+    const lanes = Game.rivalLanes(10);
+    let markup = "";
+    for (const lane of lanes) {
+      const a = Game.town(lane.from);
+      const b = Game.town(lane.to);
+      if (!a || !b) continue;
+      const { d } = curvePath(a, b);
+      const opacity = Math.min(0.6, 0.18 + lane.share);
+      markup += `<path class="rival-line" d="${d}" stroke="${lane.rival.color}" opacity="${opacity.toFixed(
+        2
+      )}"></path>`;
+    }
+    layer.innerHTML = markup;
+  }
+
   function townMarkup(t) {
-    const type = TOWN_TYPES[t.type];
+    const type = cityType(t);
     const links = townLinks(t.id);
     const selected = selectedTown === t.id;
     const anchor = t.labelAnchor || "middle";
     const dx = t.labelDx || 0;
     const dy = t.labelDy || 0;
-    return `<g class="town${selected ? " is-selected" : ""}" data-town="${t.id}"
+    const sub = `${type.name}${links ? ` · ${links} link${links === 1 ? "" : "s"}` : ""}`;
+    return `<g class="town${selected ? " is-selected" : ""}${t.industry ? " has-industry" : ""}" data-town="${t.id}"
         transform="translate(${t.x.toFixed(1)} ${t.y.toFixed(1)})" tabindex="0" role="button"
-        aria-label="${t.name}, ${type.label}, ${links} link${links === 1 ? "" : "s"}">
+        aria-label="${t.name}, ${type.name}, ${links} link${links === 1 ? "" : "s"}">
       <circle class="town-select-ring" r="13"></circle>
       <circle class="town-halo" r="17"></circle>
       <circle class="town-dot" r="6.5"></circle>
       <text class="town-icon" y="-23">${type.icon}</text>
       <text class="town-label" x="${dx}" y="${32 + dy}" text-anchor="${anchor}">${t.name}</text>
-      <text class="town-sub" x="${dx}" y="${45 + dy}" text-anchor="${anchor}">${type.label}${
-        links ? ` · ${links} link${links === 1 ? "" : "s"}` : ""
-      }</text>
+      <text class="town-sub" x="${dx}" y="${45 + dy}" text-anchor="${anchor}">${sub}</text>
     </g>`;
   }
 
@@ -187,14 +227,15 @@
       if (!a || !b) continue;
 
       const { d, length } = curvePath(a, b);
-      const tier = TIERS[Game.highestTierOnRoute(route)] || TIERS[0];
+      const tierIndex = route.vehicles.reduce((best, v) => Math.max(best, v.tier), 0);
+      const tier = TIERS[tierIndex] || TIERS[0];
       const dur = Math.min(9, Math.max(2.2, length / 150));
 
       markup += `<path class="route-casing" d="${d}"></path>`;
       markup += `<path class="route-line" d="${d}" stroke="${tier.color}"></path>`;
 
-      if (route.vehicles.length) {
-        const markers = Math.min(3, route.vehicles.length);
+      const markers = Math.min(3, route.vehicles.length);
+      if (markers) {
         markup += '<g class="route-vehicles">';
         for (let i = 0; i < markers; i += 1) {
           const begin = -(dur / markers) * i;
@@ -229,7 +270,7 @@
 
     if (chip) {
       const vehicles = Game.state.routes.reduce((sum, route) => sum + route.vehicles.length, 0);
-      chip.textContent = `${TOWNS.length} cities · ${Game.state.routes.length} links · ${vehicles} vehicles`;
+      chip.textContent = `${TOWNS.length} cities · ${Game.state.routes.length} lines · ${vehicles} vehicles`;
     }
   }
 
@@ -257,6 +298,21 @@
 
   /* ------------------------------------------------------- build dialog */
 
+  function flowRow(label, flow, est, arrow) {
+    if (!flow) return `<div class="row"><span>${label}</span><strong class="muted">No cargo</strong></div>`;
+    const rival = flow.share > 0.05
+      ? ` · <span class="rival-tag" style="color:${flow.rival.color}">${flow.rival.name} ${Math.round(
+          flow.share * 100
+        )}%</span>`
+      : "";
+    const supply = est.starved
+      ? `<em class="row-note">starved — ${est.supply.toFixed(1)}/s</em>`
+      : `<em class="row-note">${Math.round(est.units)} units · ${price(est.units ? est.perRun : 0)}/run</em>`;
+    return `<div class="row"><span>${label}</span><strong>${cargoIcon(flow.cargo)} ${cargoName(
+      flow.cargo
+    )} ${arrow} ${Game.town(flow.to).name}${rival}${supply}</strong></div>`;
+  }
+
   function openBuildModal(fromId, toId) {
     const info = Game.buildInfo(fromId, toId);
     if (!info.ok) {
@@ -265,22 +321,34 @@
     }
 
     const tier = TIERS[info.tier];
+    const outValue = info.outEst ? info.outEst.perRun : 0;
+    const backValue = info.backEst ? info.backEst.perRun : 0;
+    const roundTrip = info.cycle;
+    const starved = (info.outEst && info.outEst.starved) || (info.backEst && info.backEst.starved);
+
     openModal({
       kicker: "New freight line",
       title: `${info.a.name} ↔ ${info.b.name}`,
       body: `<div class="rows">
           <div class="row"><span>Distance</span><strong>${formatKm(info.km)} km</strong></div>
-          <div class="row"><span>Distance bonus</span><strong>×${Game.distanceBonus(info.km).toFixed(1)}</strong></div>
-          <div class="row"><span>Market value</span><strong>×${((info.a.value + info.b.value) / 2).toFixed(2)}</strong></div>
+          <div class="row"><span>Round trip</span><strong>${duration(roundTrip)}</strong></div>
+          ${flowRow("Outbound", info.out, info.outEst, "→")}
+          ${flowRow("Return", info.back, info.backEst, "←")}
+          <div class="row"><span>Per round trip</span><strong>${money(outValue + backValue)}</strong></div>
           <div class="row"><span>Vehicle slots</span><strong>${info.slots}</strong></div>
           <div class="row"><span>Line survey</span><strong>${money(info.lineCost)}</strong></div>
           <div class="row"><span>First ${tier.name}</span><strong>${money(info.firstVehicle)}</strong></div>
           <div class="row"><span>Total</span><strong>${money(info.total)}</strong></div>
-        </div>`,
+        </div>
+        <p class="modal-note">${starved
+          ? "One end of this lane has nothing to load yet — the industry there is waiting for its own inputs. Run the earlier link in the chain first."
+          : "The chain decides the cargo: producers fill up, factories need inputs, and cities buy goods, food and fuel."}</p>`,
       actions: [
-        { label: "Cancel" },
+        { label: "Cancel", variant: "ghost" },
         {
-          label: info.affordable ? `Open line · ${money(info.total)}` : `Need ${money(info.total - Game.state.cash)} more`,
+          label: info.affordable
+            ? `Open line · ${money(info.total)}`
+            : `Need ${money(info.total - Game.state.cash)} more`,
           variant: "primary",
           onClick: (close) => {
             const result = Game.buildRoute(fromId, toId);
@@ -308,18 +376,33 @@
         <div class="route-names" style="font-size:12.5px">
           <span class="chip"><span class="chip-icon">${tier.icon}</span>${tier.name}</span>
           <span class="route-arrow">·</span>
-          <span style="color:var(--muted);font-weight:500">${money(tier.cost)} per unit</span>
+          <span style="color:var(--muted);font-weight:500">${money(tier.cost)} · ${tier.capacity} units · ${tier.speed} km/s</span>
         </div>
-        <div class="route-note">Global multiplier ×${multiplier.toFixed(2)} · research and shares both count.</div>
+        <div class="route-note">Freight rate multiplier ×${multiplier.toFixed(2)} · research and shares both count.</div>
       </div>`;
   }
 
+  function cargoLine(flow, arrow) {
+    if (!flow) return '<div class="cargo-row is-empty"><span>No cargo this way</span></div>';
+    const rival = flow.share > 0.05
+      ? `<span class="cargo-rival" style="color:${flow.rival.color}">${Math.round(flow.share * 100)}%</span>`
+      : "";
+    return `<div class="cargo-row">
+      <span class="cargo-name">${cargoIcon(flow.cargo)} ${cargoName(flow.cargo)}</span>
+      <span class="cargo-dest">${arrow} ${Game.town(flow.to).name}</span>
+      <span class="cargo-price">${price(flow.price)}<em>/u</em></span>
+      ${rival}
+    </div>`;
+  }
+
   function routeCard(route) {
-    const stats = Game.routeStats(route);
+    const info = Game.routeInfo(route);
+    if (!info) return "";
     const a = Game.town(route.a);
     const b = Game.town(route.b);
     const buy = Game.buyInfo(route.id);
     const retrofit = Game.retrofitInfo(route.id);
+    const close = Game.closeInfo(route.id);
     const tier = TIERS[buy.tier];
 
     const grouped = new Map();
@@ -328,19 +411,18 @@
     }
     let chips = "";
     for (const [tierIndex, count] of grouped) {
-      const info = TIERS[tierIndex];
-      chips += `<span class="chip" title="${info.name}"><span class="chip-icon">${info.icon}</span>${
+      const item = TIERS[tierIndex];
+      chips += `<span class="chip" title="${item.name}"><span class="chip-icon">${item.icon}</span>${
         count > 1 ? `×${count}` : ""
       }</span>`;
     }
-    for (let i = stats.count; i < stats.slots; i += 1) {
+    for (let i = info.count; i < info.slots; i += 1) {
       chips += '<span class="chip is-empty">slot</span>';
     }
 
-    const buyLabel = buy.full
-      ? "Line at capacity"
-      : `Add ${tier.name} · ${money(buy.cost)}`;
+    const buyLabel = buy.full ? "Line at capacity" : `Add ${tier.name} · ${money(buy.cost)}`;
     const retrofitLabel = retrofit.needed ? `Refit ${retrofit.count} · ${money(retrofit.cost)}` : "Refit";
+    const next = info.nextArrival === null ? "loading" : duration(info.nextArrival);
 
     return `<article class="route-card" data-route="${route.id}">
       <header>
@@ -349,14 +431,18 @@
           <span class="route-arrow">↔</span>
           <span class="route-town">${b.name}</span>
         </div>
-        <div class="route-rate"><span data-rate>${money(stats.rate)}</span><span>/s</span></div>
+        <div class="route-rate"><span data-rate>${perSecond(info.rate)}</span></div>
       </header>
+      <div class="cargo-list">
+        ${cargoLine(info.out, "→")}
+        ${cargoLine(info.back, "←")}
+      </div>
       <div class="route-meta">
-        <span>${formatKm(stats.km)} km</span>
+        <span>${formatKm(info.km)} km</span>
         <span class="sep"></span>
-        <span>${stats.count}/${stats.slots} vehicles</span>
+        <span>${info.count}/${info.slots} vehicles</span>
         <span class="sep"></span>
-        <span>×${Game.distanceBonus(stats.km).toFixed(1)} distance</span>
+        <span>${next === "loading" ? "loading" : `next ${next}`}</span>
       </div>
       <div class="route-vehicles">${chips}</div>
       <div class="route-actions">
@@ -364,6 +450,8 @@
           ${buy.full || !buy.affordable ? "disabled" : ""}>${buyLabel}</button>
         <button class="btn btn-small" type="button" data-action="refit" data-route="${route.id}"
           ${!retrofit.needed || !retrofit.affordable ? "disabled" : ""}>${retrofitLabel}</button>
+        <button class="btn btn-small btn-danger" type="button" data-action="close" data-route="${route.id}"
+          title="Scrap the line for ${money(close.refund)}">✕</button>
       </div>
     </article>`;
   }
@@ -372,23 +460,27 @@
     const panel = $("#panel-network");
     if (!panel) return;
 
-    const routes = [...Game.state.routes].sort((x, y) => Game.routeStats(y).rate - Game.routeStats(x).rate);
+    const routes = [...Game.state.routes].sort(
+      (x, y) => (Game.routeInfo(y) || { rate: 0 }).rate - (Game.routeInfo(x) || { rate: 0 }).rate
+    );
 
     if (!routes.length) {
-      const cheapest = cheapestOpening();
+      const opening = bestManualOpening();
       panel.innerHTML = `<div class="empty-state">
           <strong>Your company owns nothing yet</strong>
-          Pick a city on the map, then a second city, to open your first freight line.
-          ${cheapest ? `The cheapest start is about <b>${money(cheapest.cost)}</b>.` : ""}
+          Pick a producer on the map — a farm, mine, well or factory — then the city that wants its cargo.
+          ${opening ? `A good start is <b>${opening.a.name} → ${opening.b.name}</b> for about <b>${money(
+            opening.info.total
+          )}</b>.` : ""}
         </div>${tierBanner()}`;
       routeRefs.clear();
       return;
     }
 
     panel.innerHTML =
-      `<div class="section-label">${routes.length} link${routes.length === 1 ? "" : "s"} · ${perSecond(
+      `<div class="section-label">${routes.length} line${routes.length === 1 ? "" : "s"} · ${perSecond(
         Game.incomePerSecond()
-      )} total</div>` +
+      )} average</div>` +
       routes.map(routeCard).join("") +
       tierBanner();
 
@@ -397,19 +489,25 @@
       const id = card.dataset.route;
       routeRefs.set(id, {
         rate: card.querySelector("[data-rate]"),
+        next: card.querySelector(".route-meta"),
         buy: card.querySelector('[data-action="buy"]'),
         refit: card.querySelector('[data-action="refit"]'),
       });
     }
   }
 
-  function cheapestOpening() {
+  function bestManualOpening() {
     let best = null;
     for (let i = 0; i < TOWNS.length; i += 1) {
       for (let j = i + 1; j < TOWNS.length; j += 1) {
         if (Game.isLinked(TOWNS[i].id, TOWNS[j].id)) continue;
         const info = Game.buildInfo(TOWNS[i].id, TOWNS[j].id);
-        if (info.ok && (!best || info.total < best.cost)) best = { cost: info.total, km: info.km };
+        if (!info.ok || !info.out || info.projectedRate < 0.4) continue;
+        // A mine or farm needs no inputs, so its lane pays from the first run.
+        const producer = Game.industryOf(info.out.from);
+        const raw = producer && !producer.inputs ? 1.25 : 1;
+        const value = info.projectedRate * (info.back ? 1.2 : 1) * raw;
+        if (!best || value > best.value) best = { a: info.a, b: info.b, info, value };
       }
     }
     return best;
@@ -421,7 +519,7 @@
     const panel = $("#panel-tech");
     if (!panel) return;
 
-    const cards = TECHS.map((tech, index) => {
+    const cards = TECHS.map((tech) => {
       const info = Game.techInfo(tech.id);
       const locked = !!info.lockedBy;
       const owned = info.owned;
@@ -462,6 +560,43 @@
 
   /* ------------------------------------------------------- ledger panel */
 
+  function officeCard(item) {
+    const info = Game.officeInfo(item.id);
+    const label = info.owned
+      ? '<span class="tech-owned-tag">On the payroll</span>'
+      : `<button class="btn btn-small btn-block ${info.affordable ? "btn-primary" : ""}" type="button"
+          data-action="hire" data-office="${item.id}" ${info.affordable ? "" : "disabled"}>Hire · ${item.shares} shares</button>`;
+    return `<div class="tech-card${info.owned ? " is-owned" : ""}">
+      <div class="tech-icon">${item.icon}</div>
+      <div class="tech-body">
+        <div class="tech-title">${item.name}</div>
+        <div class="tech-desc">${item.desc}</div>
+        ${label}
+      </div>
+    </div>`;
+  }
+
+  function rivalSummary() {
+    const perCompany = new Map();
+    for (const rival of RIVALS) perCompany.set(rival.id, { rival, lanes: 0, share: 0 });
+    for (const lane of Game.rivalLanes(999)) {
+      const entry = perCompany.get(lane.rival.id);
+      entry.lanes += 1;
+      entry.share += lane.share;
+    }
+    return [...perCompany.values()]
+      .sort((a, b) => b.share - a.share)
+      .map(({ rival, lanes, share }) => {
+        const average = lanes ? Math.round((share / lanes) * 100) : 0;
+        return `<div class="rival-row">
+          <span class="rival-dot" style="background:${rival.color}"></span>
+          <span class="rival-name">${rival.name}</span>
+          <span class="rival-share">${lanes} lane${lanes === 1 ? "" : "s"} · ${average}% avg</span>
+        </div>`;
+      })
+      .join("");
+  }
+
   function renderStats() {
     const panel = $("#panel-stats");
     if (!panel) return;
@@ -470,25 +605,36 @@
     const vehicles = s.routes.reduce((sum, route) => sum + route.vehicles.length, 0);
     const preview = Game.prestigePreview();
     const shareBonus = Math.round(s.shares * CONFIG.prestigeShareBonus * 100);
+    const lost = Game.contestedValue();
 
     panel.innerHTML = `
       <div class="stat-grid">
         <div class="stat-box"><span class="k">Cash</span><span class="v">${money(s.cash)}</span></div>
-        <div class="stat-box"><span class="k">Income</span><span class="v">${perSecond(
+        <div class="stat-box"><span class="k">Average</span><span class="v">${perSecond(
           Game.incomePerSecond()
         )}</span></div>
         <div class="stat-box"><span class="k">This run</span><span class="v">${money(s.totalEarned)}</span></div>
         <div class="stat-box"><span class="k">All time</span><span class="v">${money(s.lifetimeEarned)}</span></div>
-        <div class="stat-box"><span class="k">Links</span><span class="v">${s.routes.length}</span></div>
+        <div class="stat-box"><span class="k">Deliveries</span><span class="v">${s.stats.deliveries}</span></div>
         <div class="stat-box"><span class="k">Vehicles</span><span class="v">${vehicles}</span></div>
         <div class="stat-box"><span class="k">Shares</span><span class="v">${s.shares}</span></div>
         <div class="stat-box"><span class="k">Share bonus</span><span class="v">+${shareBonus}%</span></div>
       </div>
 
+      <div class="section-label">Rivals</div>
+      <div class="route-card" style="padding:10px 12px">
+        ${rivalSummary()}
+        <div class="route-note">They creep onto lanes you do not serve. Delivering pushes them back.
+        ${lost > 0.5 ? `They are skimming about <b>${perSecond(lost)}</b> from your lanes.` : ""}</div>
+      </div>
+
+      <div class="section-label">The office</div>
+      ${OFFICE.map(officeCard).join("")}
+
       <div class="prestige-box">
         <h3>Go public</h3>
-        <p>Float the company to convert this run's revenue into shares. Shares are permanent and add
-          +8% income each. Routes, cash and research reset.</p>
+        <p>Float the company to convert this run's revenue into shares. Shares are permanent, add
+          +8% freight rates each, and pay for the office. Lines, cash and research reset.</p>
         <div class="rows" style="font-size:12px;display:flex;flex-direction:column;gap:6px;margin-bottom:10px">
           <div class="row" style="display:flex;justify-content:space-between">
             <span>Revenue this run</span><strong>${money(s.totalEarned)} / ${money(preview.threshold)}</strong>
@@ -523,14 +669,23 @@
     const incomeEl = $("#stat-income");
     if (incomeEl) incomeEl.textContent = perSecond(income);
     const networkEl = $("#stat-network");
-    if (networkEl) networkEl.textContent = `${s.routes.length} route${s.routes.length === 1 ? "" : "s"}`;
+    if (networkEl) networkEl.textContent = `${s.routes.length} line${s.routes.length === 1 ? "" : "s"}`;
     const sharesEl = $("#stat-shares");
     if (sharesEl) sharesEl.textContent = `${s.shares} · +${Math.round(s.shares * CONFIG.prestigeShareBonus * 100)}%`;
 
     for (const [id, refs] of routeRefs) {
       const route = Game.routeById(id);
       if (!route) continue;
-      if (refs.rate) refs.rate.textContent = money(Game.routeStats(route).rate);
+      const info = Game.routeInfo(route);
+      if (!info) continue;
+      if (refs.rate) refs.rate.textContent = perSecond(info.rate);
+      if (refs.next) {
+        refs.next.innerHTML = `<span>${formatKm(info.km)} km</span>
+          <span class="sep"></span>
+          <span>${info.count}/${info.slots} vehicles</span>
+          <span class="sep"></span>
+          <span>${info.nextArrival === null ? "loading" : `next ${duration(info.nextArrival)}`}</span>`;
+      }
 
       const buy = Game.buyInfo(id);
       if (refs.buy) refs.buy.disabled = buy.full || !buy.affordable;
@@ -571,6 +726,7 @@
 
   function renderAll() {
     renderWorld();
+    renderRivals();
     renderMap();
     setHint();
     if (activeTab === "network") renderNetwork();
@@ -590,6 +746,34 @@
     }
   }
 
+  function confirmClose(routeId) {
+    const route = Game.routeById(routeId);
+    if (!route) return;
+    const info = Game.closeInfo(routeId);
+    openModal({
+      kicker: "Close line",
+      title: `${Game.town(route.a).name} ↔ ${Game.town(route.b).name}`,
+      body: `<p>Scrapping this line sells its ${info.count} vehicle${info.count === 1 ? "" : "s"} for
+        <strong>${money(info.refund)}</strong>. The cargo it carried stays where it is.</p>`,
+      actions: [
+        { label: "Keep it" },
+        {
+          label: `Close · +${money(info.refund)}`,
+          variant: "primary",
+          onClick: (close) => {
+            const result = Game.closeRoute(routeId);
+            close();
+            if (result.ok) {
+              routeRefs.clear();
+              renderAll();
+              toast(result.message, "good");
+            }
+          },
+        },
+      ],
+    });
+  }
+
   function confirmPrestige() {
     const preview = Game.prestigePreview();
     if (!preview.available) {
@@ -603,12 +787,13 @@
       body: `<div class="rows">
           <div class="row"><span>Shares issued</span><strong>+${preview.gained}</strong></div>
           <div class="row"><span>Total shares</span><strong>${preview.sharesAfter}</strong></div>
-          <div class="row"><span>Income multiplier</span><strong>×${preview.multNow.toFixed(
+          <div class="row"><span>Freight rate multiplier</span><strong>×${preview.multNow.toFixed(
             2
           )} → ×${preview.multAfter.toFixed(2)}</strong></div>
-          <div class="row"><span>Resets</span><strong>Routes, cash, research</strong></div>
+          <div class="row"><span>Resets</span><strong>Lines, cash, research</strong></div>
+          <div class="row"><span>Kept</span><strong>Shares, office, all-time revenue</strong></div>
         </div>
-        <p style="margin-top:10px;color:var(--muted);font-size:12px">Shares and all-time earnings are kept.</p>`,
+        <p class="modal-note">Shares pay for the office, where managers run parts of the network for you.</p>`,
       actions: [
         { label: "Not yet" },
         {
@@ -623,7 +808,7 @@
               Game.save();
               setTab("network");
               renderAll();
-              toast(`${result.message} ×${Game.prestigeMultiplier().toFixed(2)} income.`, "good");
+              toast(`${result.message} ×${Game.prestigeMultiplier().toFixed(2)} freight rates.`, "good");
             } else {
               toast(result.message, "bad");
             }
@@ -637,7 +822,7 @@
     openModal({
       kicker: "Danger zone",
       title: "Erase this save?",
-      body: "<p>All routes, cash, research and shares are deleted permanently. There is no undo.</p>",
+      body: "<p>All lines, cash, research, shares and hired managers are deleted permanently. There is no undo.</p>",
       actions: [
         { label: "Keep playing" },
         {
@@ -662,20 +847,38 @@
     const capped = report.seconds > report.capped + 1;
     openModal({
       kicker: "While you were away",
-      title: "Your network kept hauling",
+      title: "Your fleet kept running",
       body: `<div class="rows">
           <div class="row"><span>Time away</span><strong>${duration(report.seconds)}</strong></div>
           <div class="row"><span>Credited</span><strong>${duration(report.capped)}</strong></div>
-          <div class="row"><span>Efficiency</span><strong>${Math.round(report.capped / Math.max(1, report.seconds) * 100)}%</strong></div>
-          <div class="row"><span>Earned</span><strong>${money(report.earned)}</strong></div>
+          <div class="row"><span>Efficiency</span><strong>${Math.round(
+            (report.capped / Math.max(1, report.seconds)) * 100
+          )}%</strong></div>
+          <div class="row"><span>Delivered</span><strong>${money(report.earned)}</strong></div>
         </div>
-        <p style="margin-top:10px;color:var(--muted);font-size:12px">${
+        <p class="modal-note">${
           capped
             ? `Away time is capped at ${duration(CONFIG.offlineCapSeconds)}, so part of this trip is uncredited.`
             : `Away time is capped at ${duration(CONFIG.offlineCapSeconds)}.`
         }</p>`,
       actions: [{ label: "Back to work", variant: "primary" }],
     });
+  }
+
+  function flushArrivals() {
+    const list = Game.consumeArrivals();
+    if (!list.length) return;
+    const best = list.reduce((top, item) => (!top || item.amount > top.amount ? item : top), null);
+    if (!best) return;
+    toast(
+      `${cargoIcon(best.cargo)} ${best.units} ${cargoName(best.cargo)} to ${Game.town(best.cityId).name} · +${money(
+        best.amount
+      )}`,
+      "good"
+    );
+    routeRefs.clear();
+    if (activeTab === "network") renderNetwork();
+    syncNumbers();
   }
 
   /* -------------------------------------------------------------- wiring */
@@ -705,6 +908,7 @@
       const routeId = button.dataset.route;
       if (button.dataset.action === "buy") handleResult(Game.buyVehicle(routeId));
       else if (button.dataset.action === "refit") handleResult(Game.retrofitRoute(routeId));
+      else if (button.dataset.action === "close") confirmClose(routeId);
     });
 
     $("#panel-tech").addEventListener("click", (event) => {
@@ -714,6 +918,12 @@
     });
 
     $("#panel-stats").addEventListener("click", (event) => {
+      const hire = event.target.closest('[data-action="hire"]');
+      if (hire) {
+        handleResult(Game.buyOffice(hire.dataset.office));
+        renderStats();
+        return;
+      }
       if (event.target.closest("#ledger-prestige")) confirmPrestige();
     });
 
@@ -758,6 +968,28 @@
       tickedAt = now;
       Game.tick(dt);
       syncNumbers();
+      arrivalClock += dt;
+      if (arrivalClock >= 1.5) {
+        arrivalClock = 0;
+        flushArrivals();
+      }
+
+      // The ledger holds live numbers, so redraw it now and then while it is open.
+      liveClock += dt;
+      if (activeTab === "stats" && liveClock >= 2) {
+        liveClock = 0;
+        const panel = $("#panel-stats");
+        const scroll = panel ? panel.scrollTop : 0;
+        renderStats();
+        if (panel) panel.scrollTop = scroll;
+        syncNumbers();
+      }
+
+      rivalClock += dt;
+      if (rivalClock >= 12) {
+        rivalClock = 0;
+        renderRivals();
+      }
     }, 100);
 
     setInterval(() => Game.save(), 5000);
