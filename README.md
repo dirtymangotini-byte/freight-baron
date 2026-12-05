@@ -10,18 +10,28 @@ better freight, and let the network keep earning while you are away.
 
 ## How it works
 
-- **Open lines between real cities.** Click a city on the map, then a second city. Distances are
-  great-circle kilometres between the real coordinates, and longer hauls plus bigger markets pay
-  more per vehicle. Each new line includes its first vehicle.
-- **Fill the slots.** Every line has a fixed number of vehicle slots based on its distance
-  (longer lines hold more). Vehicles are bought in the sidebar, cheapest first.
+- **Cargo follows the chain.** Every city has one industry: farm, ranch, iron mine, coal mine, oil
+  well, steel mill, refinery, food plant or factory. A line only hauls what its two ends actually
+  trade — grain and livestock to a food plant, iron ore and coal to a steel mill, steel to a
+  factory, food, fuel and goods into cities. You open the line; the chain decides the cargo.
+- **Income is a timetable, not a rate.** Each vehicle loads at the dock (until full or 20 seconds),
+  covers the real great-circle distance at its own speed, and only pays when it arrives. Longer
+  hauls pay more per unit and take longer, so a slow lorry on a long run can lose to a fast one.
+- **Demand moves the price.** Every delivery floods that market; the price falls until the surplus
+  clears, so spreading cargo across cities beats dumping everything into one.
+- **Rivals take the lanes you ignore.** Three hauliers creep onto lanes you do not serve and skim
+  a growing share of the takings. Deliveries push them back.
+- **Fill the slots.** Every line has vehicle slots based on its distance. Added vehicles share the
+  producer's output, so a lane can be overstaffed.
 - **Refit as you upgrade.** Research unlocks Road Trains, Freight Trains, Diesel Expresses,
   Cargo Planes, Hyperloop Pods and Orbital Freighters. A refit swaps a line's whole fleet to the
   best vehicle you own.
-- **Research compounds.** Multiplier techs boost every route at once; one tech adds a slot to
+- **Research compounds.** Multiplier techs boost every delivery at once; one tech adds a slot to
   every line.
-- **Go public.** Earn $500K in a run and float the company: routes, cash and research reset, and
-  you keep permanent shares worth +8% income each.
+- **Go public, then hire the office.** Floating the company converts a run's revenue into
+  permanent shares (+8% freight rates each) and resets lines, cash and research. Shares pay for
+  the office — Line Manager, Traffic Manager, Research Director, Route Planner and Network
+  Director — and managers keep running the network after the next float.
 - **Idle.** The simulation runs off real time, so a closed tab still earns — up to 4 hours at 60%
   efficiency, reported on your return.
 
@@ -79,7 +89,7 @@ Everything needed is committed at the repository root.
 ```
 index.html              markup, map canvas, panels
 assets/styles.css       theme and layout
-assets/data.js          cities, projection, vehicle tiers, research tree, tuning constants
+assets/data.js          cities, industries, cargo chains, rivals, office, tiers, research, tuning
 assets/world.js         baked Natural Earth coastline for the map
 assets/game.js          economy, save/load, prestige
 assets/ui.js            map rendering, panels, modals, input
