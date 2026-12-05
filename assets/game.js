@@ -3,6 +3,7 @@
   "use strict";
 
   const { TOWNS, TOWN_TYPES, TIERS, TECHS, CONFIG } = global.FB_DATA;
+  const EARTH_RADIUS_KM = 6371;
 
   const TOWN_BY_ID = new Map(TOWNS.map((t) => [t.id, t]));
   const TIER_INDEX = new Map(TIERS.map((t, i) => [t.id, i]));
@@ -95,8 +96,20 @@
     return state.routes.find((route) => route.id === id) || null;
   }
 
+  // Great-circle distance between two real cities, in kilometres.
   function distanceKm(a, b) {
-    return Math.hypot(a.x - b.x, a.y - b.y) / 20;
+    const toRad = Math.PI / 180;
+    const dLat = (b.lat - a.lat) * toRad;
+    const dLon = (b.lon - a.lon) * toRad;
+    const lat1 = a.lat * toRad;
+    const lat2 = b.lat * toRad;
+    const h =
+      Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+    return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+
+  function distanceBonus(km) {
+    return 1 + km / CONFIG.distanceBonusKm;
   }
 
   function isLinked(aId, bId) {
@@ -148,7 +161,7 @@
 
   function vehicleRate(tierIndex, km, townFactor) {
     const tier = TIERS[tierIndex] || TIERS[0];
-    return tier.rate * (1 + km / 10) * townFactor * globalMultiplier();
+    return tier.rate * distanceBonus(km) * townFactor * globalMultiplier();
   }
 
   function routeStats(route) {
@@ -182,14 +195,17 @@
     const a = town(aId);
     const b = town(bId);
     if (!a || !b) return Infinity;
-    return Math.round(CONFIG.routeBaseCost * Math.pow(distanceKm(a, b), CONFIG.routeCostExponent));
+    return Math.round(
+      CONFIG.routeBaseCost *
+        Math.pow(distanceKm(a, b) / CONFIG.routeCostKm, CONFIG.routeCostExponent)
+    );
   }
 
   function buildInfo(aId, bId) {
     const a = town(aId);
     const b = town(bId);
-    if (!a || !b || a.id === b.id) return { ok: false, reason: "Pick two different towns." };
-    if (isLinked(a.id, b.id)) return { ok: false, reason: "Those towns are already linked." };
+    if (!a || !b || a.id === b.id) return { ok: false, reason: "Pick two different cities." };
+    if (isLinked(a.id, b.id)) return { ok: false, reason: "Those cities are already linked." };
 
     const tier = bestTierIndex();
     const lineCost = buildCost(a.id, b.id);
@@ -473,6 +489,7 @@
     town,
     routeById,
     distanceKm,
+    distanceBonus,
     routeStats,
     routeSlots,
     incomePerSecond,
