@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Freight Baron — Idle Transport Tycoon</title>
-<meta name="description" content="Link real cities, buy vehicles and grow a freight empire that keeps earning while you are away." />
+<meta name="description" content="Haul grain, steel and goods between real cities, fight rival hauliers and grow a freight empire that keeps earning while you are away." />
 <meta name="color-scheme" content="dark" />
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🚚</text></svg>" />
 <link rel="stylesheet" href="assets/styles.css" />
@@ -76,13 +76,15 @@
           <g id="map-land" class="map-land" filter="url(#soft)"></g>
           <g id="map-grid" class="map-grid"></g>
 
+          <g id="map-rivals" class="map-rivals"></g>
           <g id="map-routes"></g>
           <g id="map-towns"></g>
         </svg>
       </div>
 
       <p class="map-foot">
-        <span class="legend-dot"></span> Longer hauls and bigger cities pay more per vehicle.
+        <span class="legend-dot"></span> Cargo follows the chain: farms and mines feed factories, factories feed cities.
+        <span class="legend-rival"></span> Dashed lines are rival hauliers.
       </p>
     </section>
 
