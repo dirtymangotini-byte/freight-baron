@@ -9,6 +9,9 @@ android/build/
 android/app/build/
 android/local.properties
 android/app/src/main/assets/www/
+# The APK signing key is restored in CI from the ANDROID_KEYSTORE_BASE64 secret.
+android/keystore/*.p12
 *.apk
 *.aab
 dist/
+artifacts/

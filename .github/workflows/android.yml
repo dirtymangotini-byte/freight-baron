@@ -25,6 +25,25 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # The signing key lives in a repository secret, not in the tree: a clean
+      # clone has no android/keystore/freight-baron.p12, and without it the APK
+      # cannot be signed with the key an existing install already trusts.
+      - name: Restore signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          key=android/keystore/freight-baron.p12
+          if [ ! -s "$key" ]; then
+            if [ -z "$KEYSTORE_BASE64" ]; then
+              echo "::error::No signing key. Add the repository secret ANDROID_KEYSTORE_BASE64 (see android/keystore/README.md)."
+              exit 1
+            fi
+            mkdir -p android/keystore
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$key"
+          fi
+          # Fail here, with a clear message, rather than deep in Gradle.
+          keytool -list -keystore "$key" -storetype PKCS12 -storepass:env ANDROID_KEYSTORE_PASSWORD > /dev/null
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
@@ -34,7 +53,7 @@ jobs:
 
       - name: Assemble debug APK
         working-directory: android
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: gradle assembleDebug --no-daemon --stacktrace -PbuildNumber=${{ github.run_number }}
 
       - name: Collect APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk freight-baron.apk
@@ -51,9 +70,14 @@ jobs:
           tag_name: android-latest
           name: Freight Baron — Android APK
           body: |
-            Debug-signed build of Freight Baron for Android 8.0 (API 26) and newer.
+            Build of Freight Baron for Android 8.0 (API 26) and newer, signed with the project's
+            own stable key, so a new build installs over the old one and keeps your save.
 
             Install `freight-baron.apk` on your phone (allow installing from unknown sources).
             The app runs entirely offline and keeps your save on the device.
+
+            Builds published before this key existed were signed per-run; installing this one
+            over such an app needs one uninstall. Export your save in-game first if you are coming
+            from one of those.
           files: freight-baron.apk
           fail_on_unmatched_files: true

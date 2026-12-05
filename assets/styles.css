@@ -60,6 +60,7 @@ button {
 
 .app {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   height: 100vh;
   height: 100dvh;
@@ -87,6 +88,7 @@ button {
 
 .brand-mark {
   display: grid;
+  flex: 0 0 auto;
   place-items: center;
   width: 38px;
   height: 38px;
@@ -264,7 +266,8 @@ button {
   border: 1px solid var(--line);
   border-radius: 14px;
   overflow: hidden;
-  background: #060b10;
+  /* Matches the sea gradient painted inside the SVG so letterboxing is invisible. */
+  background: radial-gradient(ellipse at 50% 42%, #122330 0%, #070d13 78%);
   box-shadow: inset 0 0 80px #000a, 0 18px 40px -30px #000;
 }
 
@@ -277,9 +280,17 @@ button {
 .map-foot {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   font-size: 11.5px;
   color: var(--muted);
+}
+
+.legend-rival {
+  width: 14px;
+  height: 0;
+  border-top: 2px dashed #f5a524;
+  margin-left: 8px;
 }
 
 .legend-dot {
@@ -291,6 +302,27 @@ button {
 }
 
 /* ------------------------------------------------------------------- map */
+
+.map-land path {
+  fill: #16333d;
+  stroke: #2f5768;
+  stroke-width: 0.7;
+  stroke-linejoin: round;
+}
+
+.map-grid line {
+  stroke: #24505f;
+  stroke-width: 0.7;
+  opacity: 0.32;
+}
+
+.map-rivals .rival-line {
+  fill: none;
+  stroke-width: 1.3;
+  stroke-dasharray: 5 6;
+  stroke-linecap: round;
+  pointer-events: none;
+}
 
 .town {
   cursor: pointer;
@@ -315,29 +347,33 @@ button {
   opacity: 0.95;
 }
 
-.town .town-label {
+.town-label {
   font-family: var(--font-ui);
   font-size: 12.5px;
   font-weight: 600;
   fill: #dbe9f3;
-  text-anchor: middle;
-  pointer-events: none;
+  pointer-events: auto;
   paint-order: stroke;
   stroke: #050a0f;
   stroke-width: 3.5px;
   stroke-linejoin: round;
 }
 
-.town .town-sub {
+.town-sub {
   font-family: var(--font-ui);
   font-size: 9.5px;
   fill: #7e94a6;
-  text-anchor: middle;
-  pointer-events: none;
+  pointer-events: auto;
   paint-order: stroke;
   stroke: #050a0f;
   stroke-width: 3px;
   stroke-linejoin: round;
+}
+
+/* Set by resolveLabels() on a phone when the space below a marker is taken:
+   the name moves above it, clear of its own icon. */
+.town-label-group.is-above .town-label {
+  transform: translateY(-102px);
 }
 
 .town:hover .town-halo,
@@ -347,6 +383,11 @@ button {
 }
 
 .town:hover .town-dot {
+  fill: #b6ecff;
+}
+
+.town-label-group:hover .town-label,
+.town-label-group:hover .town-sub {
   fill: #b6ecff;
 }
 
@@ -399,14 +440,6 @@ button {
 
 .route-vehicles circle {
   filter: url(#glow);
-}
-
-.route-preview {
-  fill: none;
-  stroke: var(--gold);
-  stroke-width: 2;
-  stroke-dasharray: 7 7;
-  opacity: 0.9;
 }
 
 /* --------------------------------------------------------------- sidebar */
@@ -568,6 +601,145 @@ button {
   margin: 9px 0 10px;
 }
 
+.cargo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 6px 0 2px;
+}
+
+.cargo-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #c6d8e6;
+  font-variant-numeric: tabular-nums;
+}
+
+.cargo-row.is-empty {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.cargo-name {
+  font-weight: 600;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.cargo-dest {
+  color: var(--muted);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cargo-price {
+  margin-left: auto;
+  color: var(--gold-2);
+  font-weight: 600;
+}
+
+.cargo-price em {
+  font-style: normal;
+  font-size: 9.5px;
+  color: var(--muted);
+  margin-left: 2px;
+}
+
+.cargo-rival {
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.btn-danger {
+  background: transparent;
+  color: #ffb4b4;
+  border-color: #4a2a2a;
+  flex: 0 0 34px;
+  width: 34px;
+  padding: 0;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #2a1414;
+}
+
+.rival-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 11.5px;
+  padding: 2px 0;
+}
+
+.rival-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 8px;
+}
+
+.rival-name {
+  font-weight: 600;
+}
+
+.rival-share {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rival-tag {
+  font-weight: 600;
+}
+
+.modal-note {
+  margin-top: 10px;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.save-code {
+  width: 100%;
+  margin-top: 8px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #08121a;
+  color: #c6d8e6;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  line-height: 1.45;
+  resize: vertical;
+  word-break: break-all;
+}
+
+.save-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.modal-body .muted {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.row-note {
+  display: block;
+  margin-top: 2px;
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
 .chip {
   display: inline-flex;
   align-items: center;
@@ -586,12 +758,6 @@ button {
   font-size: 12px;
 }
 
-.chip.is-empty {
-  border-style: dashed;
-  color: var(--muted);
-  font-weight: 500;
-}
-
 .route-actions {
   display: flex;
   gap: 6px;
@@ -605,6 +771,25 @@ button {
   margin-top: 7px;
   font-size: 11px;
   color: var(--muted);
+}
+
+/* Why a line is not paying what it used to. */
+.route-hints {
+  margin: 7px 0 2px;
+  padding: 6px 8px;
+  border-left: 2px solid #7c5c1d;
+  background: #171408;
+  border-radius: 0 6px 6px 0;
+}
+
+.route-hints p {
+  font-size: 11px;
+  color: #cbb682;
+  line-height: 1.45;
+}
+
+.route-hints p + p {
+  margin-top: 3px;
 }
 
 /* ---------------------------------------------------------------- techs */
@@ -870,7 +1055,288 @@ button {
   }
 }
 
+/* --------------------------------------------------------- line picker */
+
+.btn-new-line {
+  flex: 0 0 auto;
+  margin-left: 10px;
+  white-space: nowrap;
+}
+
+.picker {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+
+.picker label {
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.picker select {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #0a141e;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.picker select:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+
+/* Two cities under one thumb: pick one from a list. */
+
+.choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.town-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 4px 8px;
+  text-align: left;
+}
+
+.town-choice em {
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* -------------------------------------------------------------- subsidies */
+
+.subsidy-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px 12px;
+  border: 1px solid #f0b42955;
+  border-radius: var(--radius);
+  background:
+    radial-gradient(120% 160% at 0% 0%, #f0b4291f, transparent 62%),
+    var(--panel-2);
+}
+
+.subsidy-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.subsidy-tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.subsidy-timer {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold-2);
+}
+
+.subsidy-title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  letter-spacing: 0.01em;
+}
+
+.subsidy-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.subsidy-card .btn {
+  align-self: flex-start;
+}
+
+.map-contract .subsidy-line {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 2;
+  stroke-dasharray: 7 6;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+/* An invisible fat stroke, because a dashed line is a terrible tap target. */
+.map-contract .subsidy-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 16;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.map-contract .subsidy-ring {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.6;
+  stroke-dasharray: 3 4;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.route-boost {
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: #f0b4291a;
+  color: var(--gold-2);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------- milestones */
+
+.milestone-card {
+  padding: 10px 12px;
+}
+
+.milestone-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 6px;
+}
+
+.milestone {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.milestone.is-owned {
+  border-color: #3ddc9744;
+  background: #3ddc970f;
+  color: var(--text);
+}
+
+.milestone-mark {
+  color: var(--muted);
+}
+
+.milestone.is-owned .milestone-mark {
+  color: var(--teal);
+}
+
+.milestone-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.milestone-bonus {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--teal);
+}
+
+.milestone-desc {
+  grid-column: 1 / -1;
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+/* -------------------------------------------------------- city growth bar */
+
+.dev-row {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr) 42px;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 12px;
+}
+
+.dev-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dev-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.dev-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--blue), var(--teal));
+}
+
+.dev-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
 /* ------------------------------------------------------------ responsive */
+
+/* Zoom, best buy and the phone counts line are declared before the phone layer:
+   a base rule sitting after it would undo the sizes the layer sets. */
+
+/* Zoom sits in the map head, never over the map: the bottom-right corner of the
+   world holds Sydney and Auckland, and Auckland is a 44px reach from Sydney. */
+.btn-zoom {
+  min-width: 44px;
+  min-height: 32px;
+  padding: 0 12px;
+  color: var(--gold-2);
+}
+
+.btn-zoom[aria-pressed="true"] {
+  background: #14283a;
+  border-color: var(--gold-2);
+  color: #fff;
+}
+
+/* One-tap "best buy" above the line list. */
+.quick-bar {
+  display: flex;
+  gap: 8px;
+}
+
+.quick-bar .btn {
+  flex: 1;
+}
+
+/* Phone counterpart to the map chip: the counts get their own thin line under
+   the map, because the head has no room for them next to zoom and New line. */
+.map-stats {
+  display: none;
+}
 
 @media (max-width: 1080px) {
   .readout-hide-sm {
@@ -878,53 +1344,377 @@ button {
   }
 }
 
-@media (max-width: 880px) {
-  body {
-    overflow: auto;
-  }
+/* Phones and small tablets: a fixed shell of header, map, tabs and panel. */
 
-  .app {
-    height: auto;
-    min-height: 100dvh;
+@media (max-width: 900px) {
+  body {
+    -webkit-tap-highlight-color: transparent;
   }
 
   .topbar {
-    flex-wrap: wrap;
-    gap: 10px 14px;
+    gap: 8px;
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
   }
 
-  .readouts {
-    order: 3;
-    width: 100%;
-    margin-left: 0;
+  .brand {
+    flex: 1 1 auto;
+    gap: 8px;
   }
 
-  .readout {
-    flex: 1;
+  .brand-text {
     min-width: 0;
   }
 
-  .layout {
-    grid-template-columns: 1fr;
+  .brand h1 {
+    font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
-  .map-panel {
-    padding: 12px;
-    height: 62vh;
-    min-height: 340px;
-  }
-
-  .sidebar {
-    border-left: none;
-    border-top: 1px solid var(--line);
-  }
-
-  .panel {
-    overflow: visible;
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    font-size: 11px;
   }
 
   .brand-sub {
     display: none;
+  }
+
+  .readouts {
+    flex: 0 0 auto;
+    gap: 6px;
+  }
+
+  .readout {
+    flex: 0 0 auto;
+    min-width: 0;
+    padding: 4px 9px;
+    white-space: nowrap;
+  }
+
+  .topbar-actions {
+    flex: 0 0 auto;
+  }
+
+  .readout-label {
+    font-size: 8.5px;
+    letter-spacing: 0.08em;
+  }
+
+  .readout strong {
+    font-size: 13.5px;
+  }
+
+  /* Floating the company needs room for a sentence — it lives in the ledger. */
+  #btn-prestige {
+    display: none;
+  }
+
+  .btn-icon {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+
+  .layout {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .map-panel {
+    flex: 0 0 auto;
+    padding: 6px 10px;
+    gap: 6px;
+  }
+
+  .map-head {
+    min-height: 32px;
+    gap: 8px;
+  }
+
+  .map-hint {
+    min-width: 0;
+    font-size: 11.5px;
+    line-height: 1.3;
+  }
+
+  .map-chip {
+    display: none;
+  }
+
+  .btn-new-line {
+    min-height: 44px;
+    margin-left: auto;
+    padding: 5px 12px;
+    font-size: 11.5px;
+  }
+
+  /* The world is 2:1, so let the map take exactly its natural height instead
+     of stretching it into a letterbox on a tall phone screen. */
+  .map-wrap {
+    flex: 0 0 auto;
+    aspect-ratio: 1000 / 501;
+    border-radius: 12px;
+  }
+
+  /* The legend costs two lines on a phone; the ledger explains rivals. */
+  .map-foot {
+    display: none;
+  }
+
+  .sidebar {
+    flex: 1 1 auto;
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+
+  .tabs {
+    gap: 4px;
+    padding: 6px 8px 0;
+    background: var(--bg-2);
+  }
+
+  .tab {
+    min-height: 44px;
+    padding: 0 10px;
+  }
+
+  .panel {
+    gap: 10px;
+    padding: 10px 10px calc(16px + env(safe-area-inset-bottom));
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Thumbs are imprecise: fatter dots, bolder labels, no hover-only affordance. */
+  .town {
+    touch-action: manipulation;
+  }
+
+  .town .town-dot {
+    r: 13;
+  }
+
+  /* Smaller halos: at 360px the big ones merge into a blob in dense clusters. */
+  .town .town-halo {
+    r: 20;
+  }
+
+  .town .town-icon {
+    font-size: 19px;
+  }
+
+  /* A 28-city world map cannot carry 28 names at phone size: name the hubs and
+     whatever is selected, and let a tap name the rest in the map hint. */
+  .town-label {
+    display: none;
+    font-size: 28px;
+    stroke-width: 5px;
+  }
+
+  /* set by resolveLabels(): a name that would collide is left off the map. */
+  .town-label-group.is-collided {
+    display: none;
+  }
+
+  .town-label-group.is-major .town-label,
+  .town-label-group.is-selected .town-label {
+    display: block;
+  }
+
+  .town-label-group.is-selected .town-label {
+    fill: var(--gold-2);
+  }
+
+  .town-sub {
+    display: none;
+  }
+
+  .btn {
+    min-height: 44px;
+    padding: 0 16px;
+  }
+
+  /* Thumbs need 44px, and these are the most-tapped controls in the game. */
+  .btn-small {
+    min-height: 44px;
+  }
+
+  /* Stack the card actions so a long tier name never breaks mid-word. */
+  .route-actions {
+    flex-wrap: wrap;
+  }
+
+  .route-actions .btn-primary {
+    flex: 1 1 100%;
+  }
+
+  .route-actions .btn:not(.btn-primary) {
+    flex: 1 1 0;
+  }
+
+  .route-actions .btn-danger {
+    flex: 0 0 48px;
+    width: 48px;
+  }
+
+  /* Dialog buttons stay in reach however a phone is held. */
+  .modal-actions {
+    position: sticky;
+    bottom: 0;
+    margin-top: 12px;
+    padding: 9px 0 0;
+    border-top: 1px solid var(--line);
+    background: var(--bg-2);
+  }
+
+  .modal-actions .btn {
+    flex: 1 1 0;
+    min-height: 46px;
+  }
+
+  .cargo-row,
+  .route-note,
+  .tech-desc {
+    font-size: 12px;
+  }
+
+  /* Zoom, best buy and the counts line: their base rules sit above this block,
+     so these phone sizes win. */
+  .section-label {
+    flex-wrap: wrap;
+  }
+
+  .quick-bar .btn {
+    min-height: 44px;
+  }
+
+  .btn-zoom {
+    min-height: 44px;
+  }
+
+  .map-stats {
+    display: block;
+    margin-top: -2px;
+    font-size: 10.5px;
+    letter-spacing: 0.03em;
+    color: var(--muted);
+  }
+}
+
+/* Landscape phones: give the map the leftover height instead. */
+
+@media (max-width: 900px) and (orientation: landscape) {
+  .layout {
+    flex-direction: row;
+  }
+
+  .map-panel {
+    flex: 1 1 auto;
+  }
+
+  .map-wrap {
+    flex: 1 1 auto;
+    aspect-ratio: auto;
+  }
+
+  .sidebar {
+    flex: 0 0 46%;
+    border-left: 1px solid var(--line);
+  }
+
+  .panel {
+    padding-bottom: 10px;
+  }
+}
+
+/* The narrowest phones: brand, two readouts and a 44px reset button share
+   360px, so the header gives back a few pixels rather than clipping the name. */
+
+@media (max-width: 420px) {
+  .topbar {
+    gap: 6px;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .brand h1 {
+    font-size: 14px;
+  }
+
+  .readout {
+    padding: 4px 7px;
+  }
+}
+
+/* Short screens — a landscape phone — cannot hold a tall dialog: let the
+   sheet scroll inside the viewport and keep its buttons in reach. */
+
+@media (max-height: 560px) {
+  .modal-backdrop {
+    padding: 10px;
+  }
+
+  .modal {
+    max-height: calc(100dvh - 20px);
+    overflow-y: auto;
+    padding: 14px 14px 12px;
+  }
+
+  .modal h2 {
+    font-size: 17px;
+  }
+}
+
+/* Dialogs become bottom sheets on phones. */
+
+@media (max-width: 640px) {
+  .modal-backdrop {
+    place-items: end center;
+    padding: 0;
+  }
+
+  .modal {
+    width: 100%;
+    max-height: 90dvh;
+    overflow-y: auto;
+    border-radius: 18px 18px 0 0;
+    padding: 18px 16px calc(14px + env(safe-area-inset-bottom));
+    animation: sheet-rise 0.22s ease-out;
+  }
+
+  .toasts {
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    transform: none;
+  }
+
+  /* One line, clipped with an ellipsis: it covers as little card as possible. */
+  .toast {
+    max-width: 100%;
+    padding: 7px 14px;
+    font-size: 12px;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* At 360px the hub names need a little more weight to stay readable. */
+  .town-label-group.is-major .town-label,
+  .town-label-group.is-selected .town-label {
+    stroke-width: 5.5px;
+  }
+}
+
+@keyframes sheet-rise {
+  from {
+    transform: translateY(18px);
+    opacity: 0;
   }
 }
 
@@ -937,3 +1727,71 @@ button {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ---------------------------------------------- phone play, second pass */
+
+/* The chooser floats over the map instead of replacing it: the dots you are
+   choosing between stay visible. One row, scrolls sideways at five cities. */
+.choice-bar {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #0b1621f2;
+  box-shadow: 0 18px 40px -22px #000;
+}
+
+.choice-bar-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.choice-bar-title {
+  flex: 1;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.choice-bar-close {
+  width: 44px;
+  height: 44px;
+  margin: -14px -8px -10px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.choice-bar .choice-list {
+  flex-direction: row;
+  gap: 8px;
+  margin-top: 0;
+  padding-bottom: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.choice-bar .choice-list::-webkit-scrollbar {
+  display: none;
+}
+
+.choice-bar .town-choice {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 14px;
+  text-align: left;
+}
+

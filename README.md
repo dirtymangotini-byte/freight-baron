@@ -1,7 +1,7 @@
 # Freight Baron 🚚
 
-An idle transport tycoon you can play in the browser. Link towns, buy vehicles, research better
-freight, and let the network keep earning while you are away.
+An idle transport tycoon you can play in the browser. Link real cities, buy vehicles, research
+better freight, and let the network keep earning while you are away.
 
 **Play:** https://dirtymangotini-byte.github.io/freight-baron/
 
@@ -10,21 +10,74 @@ freight, and let the network keep earning while you are away.
 
 ## How it works
 
-- **Open lines between towns.** Click a town on the map, then a second town. Longer hauls and
-  bigger towns pay more per vehicle. Each new line includes its first vehicle.
-- **Fill the slots.** Every line has a fixed number of vehicle slots based on its distance
-  (longer lines hold more). Vehicles are bought in the sidebar, cheapest first.
-- **Refit as you upgrade.** Research unlocks Road Trains, Freight Trains, Diesel Expresses,
-  Cargo Planes, Hyperloop Pods and Orbital Freighters. A refit swaps a line's whole fleet to the
-  best vehicle you own.
-- **Research compounds.** Multiplier techs boost every route at once; one tech adds a slot to
-  every line.
-- **Go public.** Earn $500K in a run and float the company: routes, cash and research reset, and
-  you keep permanent shares worth +8% income each.
+- **Cargo follows the chain.** Every city has one industry: farm, ranch, iron mine, coal mine, oil
+  well, steel mill, refinery, food plant or factory. A line only hauls what its two ends actually
+  trade — grain and livestock to a food plant, iron ore and coal to a steel mill, steel to a
+  factory, food, fuel and goods into cities. You open the line; the chain decides the cargo.
+- **Every city also trades passengers.** Each city makes people at a rate set by its market size,
+  and every city takes them, so two towns with nothing industrial in common are still worth
+  linking. Freight goes first; passengers fill the vehicle when there is no freight to carry. The
+  rival hauliers leave the bus service alone.
+- **Served cities grow.** Every delivery — freight or passengers — develops the town that receives
+  it: a bigger market means more demand, more passengers and better prices. Growth is permanent, so
+  the map remembers which cities you built up long after a flotation.
+- **Towns underwrite lines.** Every few minutes a town offers a subsidy on one lane: open it before
+  the clock runs out and the town pays a bonus plus 35% on that line for five minutes. The offer is
+  drawn in gold on the map, and a fresh one appears if it lapses.
+- **Milestones are permanent.** Fourteen first-time goals — first line, ten lines, 500 passengers,
+  each research era, a million earned, a full office — each pay a small permanent freight-rate
+  bonus. They stack with research and shares and survive going public, so there is always a next
+  thing on the board.
+- **Income is a timetable, not a rate.** Each vehicle loads at the dock (until full or 20 seconds),
+  covers the real great-circle distance at its own speed, and only pays when it arrives. Longer
+  hauls pay more per unit and take longer, so a slow lorry on a long run can lose to a fast one.
+- **Demand moves the price.** Every delivery floods that market; the price falls until the surplus
+  clears, so spreading cargo across cities beats dumping everything into one.
+- **Rivals take the lanes you ignore.** Three hauliers creep onto lanes you do not serve and skim
+  a growing share of the takings. Deliveries push them back.
+- **Stack vehicles.** There is no vehicle limit per line — add as many as you like. They share the
+  producer's output, so past a point extra vehicles just queue at the same dock for less each.
+- **Refit as you upgrade.** Research unlocks Road Trains, Freight Trains, Diesel Expresses, Drone
+  Swarms, Cargo Planes, Hyperloop Pods, Maglev Freight, Orbital Freighters and Fusion Haulers. A
+  refit swaps a line's whole fleet to the best vehicle you own.
+- **Research compounds.** Multiplier techs boost every delivery at once, on every line.
+- **Go public, then hire the office.** Floating the company converts a run's revenue into
+  permanent shares (+8% freight rates each) and resets lines, cash and research. Shares pay for
+  the office — Line Manager, Traffic Manager, Research Director, Route Planner and Network
+  Director — and managers keep running the network after the next float.
 - **Idle.** The simulation runs off real time, so a closed tab still earns — up to 4 hours at 60%
-  efficiency, reported on your return.
+  efficiency, reported on your return. A tab or Android app left in the background earns the same
+  way once you come back to it.
 
-Progress saves to `localStorage` every five seconds and when the tab closes.
+Progress saves to `localStorage` every five seconds and whenever the page is hidden. The Ledger's
+**Export save** copies one paste-ready line and **Import save** restores it — worth doing before
+reinstalling the APK or clearing browser data.
+
+## Where this comes from
+
+The loop is the standard idle one — compounding purchases, multiplier techs, a prestige currency,
+idle credit, automation managers and a permanent goal checklist — wrapped around the Transport
+Tycoon Deluxe economy:
+
+| Transport Tycoon Deluxe | Freight Baron |
+| --- | --- |
+| Road, rail, air and futuristic vehicles | the ten `TIERS`, from lorry to fusion hauler |
+| Industry chains: farm → food plant → town | the cargo graph: raw materials, mills, factories, markets |
+| Town growth and local authority rating | cities whose market grows with every delivery, permanently |
+| Passengers and mail | passengers made by every city, and the backhaul when there is no freight |
+| Subsidies | timed lane subsidies: a cash bonus plus a 35% rate boost |
+| Cargo payment rates by distance and speed | distance-scaled prices, market pressure, longer hauls pay more per unit |
+| AI competitors | three rival hauliers skimming lanes you do not serve |
+| Vehicle running costs, breakdowns, reliability | **not modelled** — this is an idle game, so income never goes negative |
+| Signals, terrain, tunnels, station building | **not modelled** — distance is great-circle and lines are point to point |
+
+## The map
+
+The twenty-eight stops are real cities at their real coordinates — Rotterdam to Singapore, Chicago
+to Sydney, Vancouver to Auckland — drawn on a Mercator world map. On a phone the map labels only
+the big hubs and names whichever city you tap in the header; the line picker lists all twenty-eight. Coastlines come from [Natural Earth](https://www.naturalearthdata.com/)
+1:110m land (public domain), clipped to 56°S–74°N and baked into `assets/world.js`, so the page
+still needs no network access and no map library.
 
 ## Running locally
 
@@ -37,21 +90,49 @@ python3 -m http.server 3000
 
 Or serve the folder with any static server (`npx serve`, `caddy file-server`, nginx, …).
 
+### Balance simulation
+
+`tools/balance-sim.js` plays the game headlessly with a greedy bot and prints pacing milestones,
+so a change to `CONFIG`, `TIERS` or `TECHS` can be measured instead of guessed:
+
+```bash
+node tools/balance-sim.js            # two simulated hours
+node tools/balance-sim.js --hours=6
+```
+
+It also fails loudly if a transport has no research gate, a milestone has no test or a city
+projects off the map, and it finishes with the milestone board, subsidies won, passengers carried
+and the best-developed city.
+
 ## Android app
 
 The APK in `android/` is a thin WebView wrapper around this same build. The page is served from the
 APK's own assets through `WebViewAssetLoader`, which gives it a normal https origin so
-`localStorage` saves behave exactly like they do on the web. It is debug-signed, targets Android
-8.0 (API 26) and newer, and declares no permissions at all — the game never goes online.
+`localStorage` saves behave exactly like they do on the web. It targets Android 8.0 (API 26) and
+newer, and declares no permissions at all — the game never goes online.
+
+Every build is signed with the project's own key, and `versionCode` comes from the workflow run
+number. That is what lets a new APK install over the old one; an uninstall would take the save with
+it. The key file is not in the tree: the workflow decodes it from the `ANDROID_KEYSTORE_BASE64`
+repository secret into `android/keystore/`, and fails with a named error if the secret is missing
+(see [android/keystore/README.md](android/keystore/README.md) to set it). Builds published before
+that key existed were signed per-run, so moving from one of those to a current build needs a single
+uninstall — export your save first.
 
 `.github/workflows/android.yml` runs on every push that touches the game or `android/**`:
 
-1. `android/sync-web.sh` copies `index.html` and `assets/` into `android/app/src/main/assets/www/`
-2. Gradle builds `assembleDebug`
-3. the APK is uploaded as an action artifact and attached to the
+1. the signing key is restored from `ANDROID_KEYSTORE_BASE64` into `android/keystore/`
+2. `android/sync-web.sh` copies `index.html` and `assets/` into `android/app/src/main/assets/www/`
+3. Gradle builds `assembleDebug`
+4. the APK is uploaded as an action artifact and attached to the
    [`android-latest` release](https://github.com/dirtymangotini-byte/freight-baron/releases/tag/android-latest)
 
-To build it yourself you need JDK 17 and the Android SDK:
+`gradle assembleDebug` also needs `-PbuildNumber=<n>` when run by hand; without it the build is
+`versionCode 1`, which an existing install will refuse.
+
+To build it yourself you need JDK 17, the Android SDK and the signing key at
+`android/keystore/freight-baron.p12` (the workflow's restore step only substitutes for a missing
+file, so put it there by hand — the secret value decodes to exactly that file):
 
 ```bash
 bash android/sync-web.sh
@@ -71,10 +152,12 @@ Everything needed is committed at the repository root.
 ```
 index.html              markup, map canvas, panels
 assets/styles.css       theme and layout
-assets/data.js          towns, vehicle tiers, research tree, tuning constants
-assets/game.js          economy, save/load, prestige
-assets/ui.js            map rendering, panels, modals, input
+assets/data.js          cities, industries, cargo chains, rivals, office, tiers, research, milestones, tuning
+assets/world.js           baked Natural Earth coastline for the map
+assets/game.js            economy, save/load, prestige
+tools/balance-sim.js      headless pacing check, no dependencies
 android/                WebView app (Java), built by GitHub Actions
+android/keystore/       signing key docs; the key itself comes from a CI secret
 .github/workflows/      APK build and release
 ```
 
