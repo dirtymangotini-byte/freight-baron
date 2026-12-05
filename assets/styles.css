@@ -264,7 +264,8 @@ button {
   border: 1px solid var(--line);
   border-radius: 14px;
   overflow: hidden;
-  background: #060b10;
+  /* Matches the sea gradient painted inside the SVG so letterboxing is invisible. */
+  background: radial-gradient(ellipse at 50% 42%, #122330 0%, #070d13 78%);
   box-shadow: inset 0 0 80px #000a, 0 18px 40px -30px #000;
 }
 
@@ -291,6 +292,19 @@ button {
 }
 
 /* ------------------------------------------------------------------- map */
+
+.map-land path {
+  fill: #16333d;
+  stroke: #2f5768;
+  stroke-width: 0.7;
+  stroke-linejoin: round;
+}
+
+.map-grid line {
+  stroke: #24505f;
+  stroke-width: 0.7;
+  opacity: 0.32;
+}
 
 .town {
   cursor: pointer;
@@ -320,7 +334,6 @@ button {
   font-size: 12.5px;
   font-weight: 600;
   fill: #dbe9f3;
-  text-anchor: middle;
   pointer-events: none;
   paint-order: stroke;
   stroke: #050a0f;
@@ -332,7 +345,6 @@ button {
   font-family: var(--font-ui);
   font-size: 9.5px;
   fill: #7e94a6;
-  text-anchor: middle;
   pointer-events: none;
   paint-order: stroke;
   stroke: #050a0f;
