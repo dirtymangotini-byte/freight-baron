@@ -113,9 +113,10 @@ newer, and declares no permissions at all — the game never goes online.
 
 Every build is signed with the project's own key, and `versionCode` comes from the workflow run
 number. That is what lets a new APK install over the old one; an uninstall would take the save with
-it. The key file is not in the tree: the workflow decodes it from the `ANDROID_KEYSTORE_BASE64`
-repository secret into `android/keystore/`, and fails with a named error if the secret is missing
-(see [android/keystore/README.md](android/keystore/README.md) to set it). Builds published before
+it. Neither the key file nor its passwords are in the tree: the workflow decodes
+`ANDROID_KEYSTORE_BASE64` into `android/keystore/` and passes `ANDROID_KEYSTORE_PASSWORD` and
+`ANDROID_KEY_PASSWORD` to Gradle, failing with a named error when one is missing (see
+[android/keystore/README.md](android/keystore/README.md) to set them). Builds published before
 that key existed were signed per-run, so moving from one of those to a current build needs a single
 uninstall — export your save first.
 
@@ -132,12 +133,17 @@ uninstall — export your save first.
 
 To build it yourself you need JDK 17, the Android SDK and the signing key at
 `android/keystore/freight-baron.p12` (the workflow's restore step only substitutes for a missing
-file, so put it there by hand — the secret value decodes to exactly that file):
+file, so put it there by hand — the secret value decodes to exactly that file), plus the store
+password, since `android/app/build.gradle` reads it rather than hard-coding it:
 
 ```bash
 bash android/sync-web.sh
-cd android && gradle assembleDebug    # -> app/build/outputs/apk/debug/app-debug.apk
+cd android && FB_KEYSTORE_PASSWORD='<store password>' gradle assembleDebug
+# -> app/build/outputs/apk/debug/app-debug.apk
 ```
+
+`FB_KEY_PASSWORD` is only needed when it differs from the store password; `-PfbKeystorePassword=…`
+and `~/.gradle/gradle.properties` work too.
 
 To install on a phone, copy the APK over (or open the release link on the device) and allow
 installing from unknown sources when prompted.

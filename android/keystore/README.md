@@ -9,24 +9,32 @@ exists only so Android will install a new build over the previous one instead of
 uninstall (which would delete the player's save). It is kept out of the tree because it is a
 private key, and private keys in git cannot be rotated.
 
-- alias: `freightbaron`
-- store/key password: kept outside this repository (see below)
+- alias: `freightbaron` (override with `-PfbKeyAlias` or `FB_KEY_ALIAS`)
+- store/key password: **not in this repository**. CI takes them from the `ANDROID_KEYSTORE_PASSWORD`
+  and `ANDROID_KEY_PASSWORD` secrets, a local build from `-PfbKeystorePassword` / `-PfbKeyPassword`
+  or the matching environment variables
 - type: PKCS12, RSA 2048, valid for 100 years
 
-## Setting the secret
+## Setting the secrets
 
-On GitHub: **Settings → Secrets and variables → Actions → New repository secret**, name
-`ANDROID_KEYSTORE_BASE64`, value = the base64 of the keystore file:
+On GitHub: **Settings → Secrets and variables → Actions → New repository secret**. Three names:
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | the base64 of the keystore file |
+| `ANDROID_KEYSTORE_PASSWORD` | the keystore (store) password |
+| `ANDROID_KEY_PASSWORD` | the key password; leave it out when it matches the store password |
 
 ```bash
 base64 -w0 android/keystore/freight-baron.p12   # Linux
 base64 -i android/keystore/freight-baron.p12 | tr -d '\n'   # macOS
 ```
 
-The workflow decodes it into `android/keystore/freight-baron.p12` before Gradle runs, and fails
-with a named error if the secret is missing or the decoded key cannot be opened.
+The workflow decodes the key into `android/keystore/freight-baron.p12` and hands both passwords to
+Gradle through the environment. It fails with a named error if the key or the store password is
+missing, or if the decoded key cannot be opened.
 
-**The secret must never change for a given application id.** A different key means a different
+**The key must never change for a given application id.** A different key means a different
 signature, and Android will refuse the update: existing players would have to uninstall, losing
 their save. Keep a copy of `freight-baron.p12` somewhere safe outside this repository.
 
@@ -37,8 +45,15 @@ restore step skips it when the file is already there. Then:
 
 ```bash
 cd android
-gradle assembleDebug -PbuildNumber=1
+FB_KEYSTORE_PASSWORD='the store password' gradle assembleDebug -PbuildNumber=1
 ```
+
+Add `FB_KEY_PASSWORD='…'` when it differs from the store password. Instead of environment
+variables you can pass `-PfbKeystorePassword=… -PfbKeyPassword=…`, or keep
+`fbKeystorePassword=…` in `~/.gradle/gradle.properties`, which lives outside this repository.
+A task that assembles or bundles stops with a named error when the key file is present and no
+password was supplied, so a forgotten password cannot silently produce an unsigned or
+throwaway-signed APK. `gradle tasks` and `gradle clean` still run without one.
 
 `android/app/build.gradle` points both `debug` and `release` at this file, and takes `versionCode`
 from `-PbuildNumber` (the GitHub Actions run number), so `versionCode` only ever grows.

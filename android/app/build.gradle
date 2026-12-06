@@ -5,6 +5,30 @@ plugins {
 // CI passes the workflow run number so every APK has a versionCode newer than the last.
 def buildNumber = (project.findProperty("buildNumber") ?: System.getenv("BUILD_NUMBER") ?: "1").toInteger()
 
+// The signing passwords are never stored in this repository. CI passes them as
+// environment variables from repository secrets; a local build passes -P properties
+// or puts them in ~/.gradle/gradle.properties. See android/keystore/README.md.
+def signFile = file("../keystore/freight-baron.p12")
+def signStorePassword = project.findProperty("fbKeystorePassword") ?: System.getenv("FB_KEYSTORE_PASSWORD")
+def signKeyPassword = project.findProperty("fbKeyPassword") ?: System.getenv("FB_KEY_PASSWORD") ?: signStorePassword
+def signKeyAlias = project.findProperty("fbKeyAlias") ?: System.getenv("FB_KEY_ALIAS") ?: "freightbaron"
+
+// Only a build that signs needs the password, and the task graph is the honest place
+// to ask: `gradle tasks` or `gradle clean` still work on a machine that has the key
+// but no password, while installDebug and `build` are caught because the assemble
+// they depend on is in the graph too.
+gradle.taskGraph.whenReady { graph ->
+  def signs = graph.allTasks.any { task ->
+    def name = task.name.toLowerCase()
+    name.startsWith("assemble") || name.startsWith("bundle")
+  }
+  if (!signs || !signFile.exists() || signStorePassword) return
+  throw new GradleException(
+    "No signing password: pass -PfbKeystorePassword=..., set FB_KEYSTORE_PASSWORD, " +
+    "or add fbKeystorePassword to ~/.gradle/gradle.properties (see android/keystore/README.md)."
+  )
+}
+
 android {
   namespace "dev.freightbaron.game"
   compileSdk 34
@@ -17,16 +41,17 @@ android {
     versionName "1.${buildNumber}"
   }
 
-  // A committed key, not the throwaway debug keystore each CI runner would generate.
-  // Android only installs an update over an app signed with the same key, and an
-  // uninstall takes the localStorage save with it. See android/keystore/README.md.
+  // The project's own key, not the throwaway debug keystore each CI runner would
+  // generate: Android only installs an update over an app signed with the same key,
+  // and an uninstall takes the localStorage save with it. The passwords come from
+  // outside the tree. See android/keystore/README.md.
   signingConfigs {
     shared {
-      storeFile file("../keystore/freight-baron.p12")
+      storeFile signFile
       storeType "PKCS12"
-      storePassword "REDACTED"
-      keyAlias "freightbaron"
-      keyPassword "REDACTED"
+      storePassword signStorePassword
+      keyAlias signKeyAlias
+      keyPassword signKeyPassword
     }
   }
 
