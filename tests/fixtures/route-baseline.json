@@ -1,0 +1,4542 @@
+{
+  "hours": 2,
+  "stopSearch": false,
+  "routes": [
+    {
+      "tick": 1,
+      "routeId": "r1",
+      "stops": [
+        "shanghai",
+        "seoul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 331,
+      "routeId": "r2",
+      "stops": [
+        "tokyo",
+        "seoul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 371,
+      "routeId": "r3",
+      "stops": [
+        "shanghai",
+        "hong-kong"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 381,
+      "routeId": "r4",
+      "stops": [
+        "chicago",
+        "los-angeles"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 391,
+      "routeId": "r5",
+      "stops": [
+        "dubai",
+        "mumbai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 401,
+      "routeId": "r6",
+      "stops": [
+        "rotterdam",
+        "moscow"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 421,
+      "routeId": "r7",
+      "stops": [
+        "shanghai",
+        "tokyo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 431,
+      "routeId": "r8",
+      "stops": [
+        "los-angeles",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 441,
+      "routeId": "r9",
+      "stops": [
+        "los-angeles",
+        "vancouver"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 611,
+      "routeId": "r10",
+      "stops": [
+        "mumbai",
+        "seoul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 841,
+      "routeId": "r11",
+      "stops": [
+        "shanghai",
+        "mumbai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 1131,
+      "routeId": "r12",
+      "stops": [
+        "los-angeles",
+        "mumbai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 1161,
+      "routeId": "r13",
+      "stops": [
+        "los-angeles",
+        "seoul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 1241,
+      "routeId": "r14",
+      "stops": [
+        "new-york",
+        "shanghai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 1291,
+      "routeId": "r15",
+      "stops": [
+        "los-angeles",
+        "shanghai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 1331,
+      "routeId": "r16",
+      "stops": [
+        "chicago",
+        "mumbai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 1381,
+      "routeId": "r17",
+      "stops": [
+        "mumbai",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 1411,
+      "routeId": "r18",
+      "stops": [
+        "sao-paulo",
+        "mumbai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 1461,
+      "routeId": "r19",
+      "stops": [
+        "los-angeles",
+        "hong-kong"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 1491,
+      "routeId": "r20",
+      "stops": [
+        "rotterdam",
+        "sydney"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 1541,
+      "routeId": "r21",
+      "stops": [
+        "chicago",
+        "singapore"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 1591,
+      "routeId": "r22",
+      "stops": [
+        "moscow",
+        "los-angeles"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 1651,
+      "routeId": "r23",
+      "stops": [
+        "seoul",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 1691,
+      "routeId": "r24",
+      "stops": [
+        "istanbul",
+        "jakarta"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 1721,
+      "routeId": "r25",
+      "stops": [
+        "los-angeles",
+        "cairo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 1761,
+      "routeId": "r26",
+      "stops": [
+        "johannesburg",
+        "seoul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 1791,
+      "routeId": "r27",
+      "stops": [
+        "lagos",
+        "seoul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 1851,
+      "routeId": "r28",
+      "stops": [
+        "rotterdam",
+        "shanghai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 1891,
+      "routeId": "r29",
+      "stops": [
+        "moscow",
+        "santiago"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 1921,
+      "routeId": "r30",
+      "stops": [
+        "seoul",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 1951,
+      "routeId": "r31",
+      "stops": [
+        "chicago",
+        "shanghai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2001,
+      "routeId": "r32",
+      "stops": [
+        "new-york",
+        "mumbai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2021,
+      "routeId": "r33",
+      "stops": [
+        "rotterdam",
+        "perth"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2061,
+      "routeId": "r34",
+      "stops": [
+        "nairobi",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2071,
+      "routeId": "r35",
+      "stops": [
+        "tokyo",
+        "mumbai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2091,
+      "routeId": "r36",
+      "stops": [
+        "mumbai",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2111,
+      "routeId": "r37",
+      "stops": [
+        "mumbai",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2141,
+      "routeId": "r38",
+      "stops": [
+        "chicago",
+        "seoul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2181,
+      "routeId": "r39",
+      "stops": [
+        "los-angeles",
+        "dubai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2201,
+      "routeId": "r40",
+      "stops": [
+        "moscow",
+        "auckland"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2241,
+      "routeId": "r41",
+      "stops": [
+        "rotterdam",
+        "jakarta"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2291,
+      "routeId": "r42",
+      "stops": [
+        "sao-paulo",
+        "shanghai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2301,
+      "routeId": "r43",
+      "stops": [
+        "shanghai",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2311,
+      "routeId": "r44",
+      "stops": [
+        "shanghai",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2331,
+      "routeId": "r45",
+      "stops": [
+        "chicago",
+        "santiago"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2361,
+      "routeId": "r46",
+      "stops": [
+        "rotterdam",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2381,
+      "routeId": "r47",
+      "stops": [
+        "los-angeles",
+        "tokyo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2411,
+      "routeId": "r48",
+      "stops": [
+        "new-york",
+        "singapore"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2461,
+      "routeId": "r49",
+      "stops": [
+        "sydney",
+        "cairo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2501,
+      "routeId": "r50",
+      "stops": [
+        "seoul",
+        "vancouver"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2531,
+      "routeId": "r51",
+      "stops": [
+        "moscow",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2551,
+      "routeId": "r52",
+      "stops": [
+        "rotterdam",
+        "sao-paulo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2561,
+      "routeId": "r53",
+      "stops": [
+        "chicago",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2571,
+      "routeId": "r54",
+      "stops": [
+        "new-york",
+        "seoul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2591,
+      "routeId": "r55",
+      "stops": [
+        "lagos",
+        "hong-kong"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2621,
+      "routeId": "r56",
+      "stops": [
+        "los-angeles",
+        "sao-paulo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2631,
+      "routeId": "r57",
+      "stops": [
+        "los-angeles",
+        "johannesburg"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2651,
+      "routeId": "r58",
+      "stops": [
+        "rotterdam",
+        "nairobi"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2671,
+      "routeId": "r59",
+      "stops": [
+        "mumbai",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2691,
+      "routeId": "r60",
+      "stops": [
+        "seoul",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2741,
+      "routeId": "r61",
+      "stops": [
+        "rotterdam",
+        "seoul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2751,
+      "routeId": "r62",
+      "stops": [
+        "rotterdam",
+        "mumbai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2761,
+      "routeId": "r63",
+      "stops": [
+        "mumbai",
+        "vancouver"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2771,
+      "routeId": "r64",
+      "stops": [
+        "mumbai",
+        "hong-kong"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2781,
+      "routeId": "r65",
+      "stops": [
+        "rotterdam",
+        "tokyo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2791,
+      "routeId": "r66",
+      "stops": [
+        "rotterdam",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2801,
+      "routeId": "r67",
+      "stops": [
+        "rotterdam",
+        "santiago"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2811,
+      "routeId": "r68",
+      "stops": [
+        "rotterdam",
+        "singapore"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2821,
+      "routeId": "r69",
+      "stops": [
+        "rotterdam",
+        "los-angeles"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2861,
+      "routeId": "r70",
+      "stops": [
+        "rotterdam",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2871,
+      "routeId": "r71",
+      "stops": [
+        "rotterdam",
+        "auckland"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2881,
+      "routeId": "r72",
+      "stops": [
+        "rotterdam",
+        "new-york"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2911,
+      "routeId": "r73",
+      "stops": [
+        "moscow",
+        "sao-paulo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2921,
+      "routeId": "r74",
+      "stops": [
+        "moscow",
+        "shanghai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2941,
+      "routeId": "r75",
+      "stops": [
+        "moscow",
+        "sydney"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2961,
+      "routeId": "r76",
+      "stops": [
+        "moscow",
+        "dubai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 2971,
+      "routeId": "r77",
+      "stops": [
+        "dubai",
+        "shanghai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3001,
+      "routeId": "r78",
+      "stops": [
+        "shanghai",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3011,
+      "routeId": "r79",
+      "stops": [
+        "chicago",
+        "johannesburg"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3021,
+      "routeId": "r80",
+      "stops": [
+        "cairo",
+        "seoul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3031,
+      "routeId": "r81",
+      "stops": [
+        "perth",
+        "seoul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3061,
+      "routeId": "r82",
+      "stops": [
+        "los-angeles",
+        "istanbul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3081,
+      "routeId": "r83",
+      "stops": [
+        "los-angeles",
+        "jakarta"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3091,
+      "routeId": "r84",
+      "stops": [
+        "rotterdam",
+        "hong-kong"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3101,
+      "routeId": "r85",
+      "stops": [
+        "rotterdam",
+        "johannesburg"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3131,
+      "routeId": "r86",
+      "stops": [
+        "chicago",
+        "perth"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3141,
+      "routeId": "r87",
+      "stops": [
+        "nairobi",
+        "seoul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3151,
+      "routeId": "r88",
+      "stops": [
+        "dubai",
+        "seoul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3171,
+      "routeId": "r89",
+      "stops": [
+        "rotterdam",
+        "vancouver"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3321,
+      "routeId": "r90",
+      "stops": [
+        "moscow",
+        "chicago"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3331,
+      "routeId": "r91",
+      "stops": [
+        "moscow",
+        "perth"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3341,
+      "routeId": "r92",
+      "stops": [
+        "moscow",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3351,
+      "routeId": "r93",
+      "stops": [
+        "moscow",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3361,
+      "routeId": "r94",
+      "stops": [
+        "sydney",
+        "mumbai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3371,
+      "routeId": "r95",
+      "stops": [
+        "rotterdam",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3401,
+      "routeId": "r96",
+      "stops": [
+        "los-angeles",
+        "singapore"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3411,
+      "routeId": "r97",
+      "stops": [
+        "shanghai",
+        "cairo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3421,
+      "routeId": "r98",
+      "stops": [
+        "los-angeles",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3431,
+      "routeId": "r99",
+      "stops": [
+        "lagos",
+        "shanghai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3441,
+      "routeId": "r100",
+      "stops": [
+        "santiago",
+        "mumbai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3451,
+      "routeId": "r101",
+      "stops": [
+        "perth",
+        "mumbai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3461,
+      "routeId": "r102",
+      "stops": [
+        "cairo",
+        "mumbai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3471,
+      "routeId": "r103",
+      "stops": [
+        "shanghai",
+        "istanbul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3481,
+      "routeId": "r104",
+      "stops": [
+        "new-york",
+        "jakarta"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3491,
+      "routeId": "r105",
+      "stops": [
+        "johannesburg",
+        "shanghai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3501,
+      "routeId": "r106",
+      "stops": [
+        "moscow",
+        "tokyo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3511,
+      "routeId": "r107",
+      "stops": [
+        "moscow",
+        "seoul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3521,
+      "routeId": "r108",
+      "stops": [
+        "moscow",
+        "nairobi"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3531,
+      "routeId": "r109",
+      "stops": [
+        "moscow",
+        "jakarta"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3551,
+      "routeId": "r110",
+      "stops": [
+        "moscow",
+        "singapore"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3561,
+      "routeId": "r111",
+      "stops": [
+        "moscow",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3581,
+      "routeId": "r112",
+      "stops": [
+        "moscow",
+        "hong-kong"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3591,
+      "routeId": "r113",
+      "stops": [
+        "sao-paulo",
+        "seoul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3611,
+      "routeId": "r114",
+      "stops": [
+        "rotterdam",
+        "dubai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3621,
+      "routeId": "r115",
+      "stops": [
+        "shanghai",
+        "vancouver"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3631,
+      "routeId": "r116",
+      "stops": [
+        "los-angeles",
+        "sydney"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3651,
+      "routeId": "r117",
+      "stops": [
+        "los-angeles",
+        "perth"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3661,
+      "routeId": "r118",
+      "stops": [
+        "mumbai",
+        "auckland"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3671,
+      "routeId": "r119",
+      "stops": [
+        "istanbul",
+        "mumbai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3681,
+      "routeId": "r120",
+      "stops": [
+        "lagos",
+        "mumbai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3691,
+      "routeId": "r121",
+      "stops": [
+        "johannesburg",
+        "mumbai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3701,
+      "routeId": "r122",
+      "stops": [
+        "seoul",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3711,
+      "routeId": "r123",
+      "stops": [
+        "new-york",
+        "tokyo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3731,
+      "routeId": "r124",
+      "stops": [
+        "santiago",
+        "seoul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3741,
+      "routeId": "r125",
+      "stops": [
+        "shanghai",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3751,
+      "routeId": "r126",
+      "stops": [
+        "istanbul",
+        "seoul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3761,
+      "routeId": "r127",
+      "stops": [
+        "rotterdam",
+        "chicago"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3771,
+      "routeId": "r128",
+      "stops": [
+        "moscow",
+        "johannesburg"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3781,
+      "routeId": "r129",
+      "stops": [
+        "moscow",
+        "new-york"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3791,
+      "routeId": "r130",
+      "stops": [
+        "moscow",
+        "mumbai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3801,
+      "routeId": "r131",
+      "stops": [
+        "moscow",
+        "lagos"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3811,
+      "routeId": "r132",
+      "stops": [
+        "hong-kong",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3821,
+      "routeId": "r133",
+      "stops": [
+        "los-angeles",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3831,
+      "routeId": "r134",
+      "stops": [
+        "los-angeles",
+        "auckland"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3841,
+      "routeId": "r135",
+      "stops": [
+        "los-angeles",
+        "nairobi"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3851,
+      "routeId": "r136",
+      "stops": [
+        "mumbai",
+        "jakarta"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3861,
+      "routeId": "r137",
+      "stops": [
+        "singapore",
+        "mumbai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3871,
+      "routeId": "r138",
+      "stops": [
+        "nairobi",
+        "mumbai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3881,
+      "routeId": "r139",
+      "stops": [
+        "sao-paulo",
+        "tokyo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3891,
+      "routeId": "r140",
+      "stops": [
+        "shanghai",
+        "sydney"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3901,
+      "routeId": "r141",
+      "stops": [
+        "santiago",
+        "shanghai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3911,
+      "routeId": "r142",
+      "stops": [
+        "hong-kong",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3921,
+      "routeId": "r143",
+      "stops": [
+        "sydney",
+        "seoul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3941,
+      "routeId": "r144",
+      "stops": [
+        "new-york",
+        "dubai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3951,
+      "routeId": "r145",
+      "stops": [
+        "cairo",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3971,
+      "routeId": "r146",
+      "stops": [
+        "sao-paulo",
+        "singapore"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3981,
+      "routeId": "r147",
+      "stops": [
+        "shanghai",
+        "perth"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 3991,
+      "routeId": "r148",
+      "stops": [
+        "shanghai",
+        "auckland"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4001,
+      "routeId": "r149",
+      "stops": [
+        "shanghai",
+        "jakarta"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4011,
+      "routeId": "r150",
+      "stops": [
+        "singapore",
+        "shanghai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4021,
+      "routeId": "r151",
+      "stops": [
+        "nairobi",
+        "shanghai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4031,
+      "routeId": "r152",
+      "stops": [
+        "tokyo",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4041,
+      "routeId": "r153",
+      "stops": [
+        "new-york",
+        "hong-kong"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4051,
+      "routeId": "r154",
+      "stops": [
+        "dubai",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4061,
+      "routeId": "r155",
+      "stops": [
+        "los-angeles",
+        "lagos"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4071,
+      "routeId": "r156",
+      "stops": [
+        "sydney",
+        "istanbul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4081,
+      "routeId": "r157",
+      "stops": [
+        "seoul",
+        "jakarta"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4091,
+      "routeId": "r158",
+      "stops": [
+        "moscow",
+        "vancouver"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4101,
+      "routeId": "r159",
+      "stops": [
+        "moscow",
+        "cairo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4111,
+      "routeId": "r160",
+      "stops": [
+        "rotterdam",
+        "lagos"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4121,
+      "routeId": "r161",
+      "stops": [
+        "los-angeles",
+        "santiago"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4131,
+      "routeId": "r162",
+      "stops": [
+        "tokyo",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4141,
+      "routeId": "r163",
+      "stops": [
+        "sao-paulo",
+        "hong-kong"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4161,
+      "routeId": "r164",
+      "stops": [
+        "tokyo",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4171,
+      "routeId": "r165",
+      "stops": [
+        "seoul",
+        "auckland"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4181,
+      "routeId": "r166",
+      "stops": [
+        "hong-kong",
+        "seoul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4191,
+      "routeId": "r167",
+      "stops": [
+        "new-york",
+        "los-angeles"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4201,
+      "routeId": "r168",
+      "stops": [
+        "istanbul",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4211,
+      "routeId": "r169",
+      "stops": [
+        "singapore",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4221,
+      "routeId": "r170",
+      "stops": [
+        "dubai",
+        "sydney"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4231,
+      "routeId": "r171",
+      "stops": [
+        "johannesburg",
+        "tokyo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4241,
+      "routeId": "r172",
+      "stops": [
+        "new-york",
+        "sydney"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4251,
+      "routeId": "r173",
+      "stops": [
+        "sao-paulo",
+        "jakarta"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4291,
+      "routeId": "r174",
+      "stops": [
+        "cairo",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4301,
+      "routeId": "r175",
+      "stops": [
+        "singapore",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4321,
+      "routeId": "r176",
+      "stops": [
+        "santiago",
+        "istanbul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4331,
+      "routeId": "r177",
+      "stops": [
+        "jakarta",
+        "vancouver"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4341,
+      "routeId": "r178",
+      "stops": [
+        "rotterdam",
+        "cairo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4351,
+      "routeId": "r179",
+      "stops": [
+        "los-angeles",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4361,
+      "routeId": "r180",
+      "stops": [
+        "tokyo",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4371,
+      "routeId": "r181",
+      "stops": [
+        "sao-paulo",
+        "dubai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4381,
+      "routeId": "r182",
+      "stops": [
+        "singapore",
+        "seoul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4391,
+      "routeId": "r183",
+      "stops": [
+        "hong-kong",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4401,
+      "routeId": "r184",
+      "stops": [
+        "new-york",
+        "johannesburg"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4411,
+      "routeId": "r185",
+      "stops": [
+        "lagos",
+        "tokyo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4431,
+      "routeId": "r186",
+      "stops": [
+        "jakarta",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4451,
+      "routeId": "r187",
+      "stops": [
+        "chicago",
+        "hong-kong"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4461,
+      "routeId": "r188",
+      "stops": [
+        "new-york",
+        "perth"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4471,
+      "routeId": "r189",
+      "stops": [
+        "sydney",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4481,
+      "routeId": "r190",
+      "stops": [
+        "dubai",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4491,
+      "routeId": "r191",
+      "stops": [
+        "sao-paulo",
+        "istanbul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4501,
+      "routeId": "r192",
+      "stops": [
+        "new-york",
+        "nairobi"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4511,
+      "routeId": "r193",
+      "stops": [
+        "cairo",
+        "vancouver"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4521,
+      "routeId": "r194",
+      "stops": [
+        "santiago",
+        "tokyo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4531,
+      "routeId": "r195",
+      "stops": [
+        "hong-kong",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4541,
+      "routeId": "r196",
+      "stops": [
+        "chicago",
+        "sydney"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4551,
+      "routeId": "r197",
+      "stops": [
+        "singapore",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4561,
+      "routeId": "r198",
+      "stops": [
+        "chicago",
+        "jakarta"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4571,
+      "routeId": "r199",
+      "stops": [
+        "johannesburg",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4581,
+      "routeId": "r200",
+      "stops": [
+        "chicago",
+        "dubai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4591,
+      "routeId": "r201",
+      "stops": [
+        "santiago",
+        "hong-kong"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4611,
+      "routeId": "r202",
+      "stops": [
+        "istanbul",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4631,
+      "routeId": "r203",
+      "stops": [
+        "new-york",
+        "auckland"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4641,
+      "routeId": "r204",
+      "stops": [
+        "cairo",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4651,
+      "routeId": "r205",
+      "stops": [
+        "rotterdam",
+        "istanbul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4671,
+      "routeId": "r206",
+      "stops": [
+        "singapore",
+        "vancouver"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4681,
+      "routeId": "r207",
+      "stops": [
+        "lagos",
+        "sydney"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4691,
+      "routeId": "r208",
+      "stops": [
+        "nairobi",
+        "tokyo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4701,
+      "routeId": "r209",
+      "stops": [
+        "sao-paulo",
+        "perth"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4711,
+      "routeId": "r210",
+      "stops": [
+        "dubai",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4721,
+      "routeId": "r211",
+      "stops": [
+        "chicago",
+        "tokyo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4731,
+      "routeId": "r212",
+      "stops": [
+        "johannesburg",
+        "hong-kong"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4741,
+      "routeId": "r213",
+      "stops": [
+        "jakarta",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4751,
+      "routeId": "r214",
+      "stops": [
+        "cairo",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4781,
+      "routeId": "r215",
+      "stops": [
+        "sao-paulo",
+        "sydney"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4791,
+      "routeId": "r216",
+      "stops": [
+        "lagos",
+        "jakarta"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4801,
+      "routeId": "r217",
+      "stops": [
+        "chicago",
+        "auckland"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4811,
+      "routeId": "r218",
+      "stops": [
+        "santiago",
+        "singapore"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4821,
+      "routeId": "r219",
+      "stops": [
+        "new-york",
+        "istanbul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4831,
+      "routeId": "r220",
+      "stops": [
+        "hong-kong",
+        "vancouver"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4841,
+      "routeId": "r221",
+      "stops": [
+        "jakarta",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4851,
+      "routeId": "r222",
+      "stops": [
+        "chicago",
+        "cairo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4861,
+      "routeId": "r223",
+      "stops": [
+        "perth",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4871,
+      "routeId": "r224",
+      "stops": [
+        "chicago",
+        "nairobi"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4881,
+      "routeId": "r225",
+      "stops": [
+        "dubai",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4891,
+      "routeId": "r226",
+      "stops": [
+        "sydney",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4901,
+      "routeId": "r227",
+      "stops": [
+        "tokyo",
+        "istanbul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4911,
+      "routeId": "r228",
+      "stops": [
+        "lagos",
+        "singapore"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4921,
+      "routeId": "r229",
+      "stops": [
+        "santiago",
+        "dubai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4931,
+      "routeId": "r230",
+      "stops": [
+        "new-york",
+        "sao-paulo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4961,
+      "routeId": "r231",
+      "stops": [
+        "johannesburg",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4971,
+      "routeId": "r232",
+      "stops": [
+        "tokyo",
+        "cairo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4981,
+      "routeId": "r233",
+      "stops": [
+        "sao-paulo",
+        "vancouver"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 4991,
+      "routeId": "r234",
+      "stops": [
+        "moscow",
+        "istanbul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5011,
+      "routeId": "r235",
+      "stops": [
+        "jakarta",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5021,
+      "routeId": "r236",
+      "stops": [
+        "chicago",
+        "lagos"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5031,
+      "routeId": "r237",
+      "stops": [
+        "new-york",
+        "cairo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5041,
+      "routeId": "r238",
+      "stops": [
+        "hong-kong",
+        "auckland"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5051,
+      "routeId": "r239",
+      "stops": [
+        "perth",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5061,
+      "routeId": "r240",
+      "stops": [
+        "santiago",
+        "jakarta"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5071,
+      "routeId": "r241",
+      "stops": [
+        "nairobi",
+        "sydney"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5101,
+      "routeId": "r242",
+      "stops": [
+        "johannesburg",
+        "vancouver"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5111,
+      "routeId": "r243",
+      "stops": [
+        "singapore",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5121,
+      "routeId": "r244",
+      "stops": [
+        "dubai",
+        "tokyo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5131,
+      "routeId": "r245",
+      "stops": [
+        "istanbul",
+        "hong-kong"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5141,
+      "routeId": "r246",
+      "stops": [
+        "new-york",
+        "lagos"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5151,
+      "routeId": "r247",
+      "stops": [
+        "sao-paulo",
+        "cairo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5161,
+      "routeId": "r248",
+      "stops": [
+        "nairobi",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5171,
+      "routeId": "r249",
+      "stops": [
+        "dubai",
+        "auckland"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5181,
+      "routeId": "r250",
+      "stops": [
+        "perth",
+        "istanbul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5191,
+      "routeId": "r251",
+      "stops": [
+        "johannesburg",
+        "sydney"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5201,
+      "routeId": "r252",
+      "stops": [
+        "new-york",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5211,
+      "routeId": "r253",
+      "stops": [
+        "sydney",
+        "vancouver"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5221,
+      "routeId": "r254",
+      "stops": [
+        "santiago",
+        "cairo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5231,
+      "routeId": "r255",
+      "stops": [
+        "chicago",
+        "sao-paulo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5241,
+      "routeId": "r256",
+      "stops": [
+        "nairobi",
+        "hong-kong"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5251,
+      "routeId": "r257",
+      "stops": [
+        "johannesburg",
+        "singapore"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5261,
+      "routeId": "r258",
+      "stops": [
+        "tokyo",
+        "auckland"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5271,
+      "routeId": "r259",
+      "stops": [
+        "lagos",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5291,
+      "routeId": "r260",
+      "stops": [
+        "new-york",
+        "santiago"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5301,
+      "routeId": "r261",
+      "stops": [
+        "singapore",
+        "istanbul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5311,
+      "routeId": "r262",
+      "stops": [
+        "dubai",
+        "vancouver"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5321,
+      "routeId": "r263",
+      "stops": [
+        "chicago",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5331,
+      "routeId": "r264",
+      "stops": [
+        "tokyo",
+        "sydney"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5341,
+      "routeId": "r265",
+      "stops": [
+        "cairo",
+        "jakarta"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5351,
+      "routeId": "r266",
+      "stops": [
+        "perth",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5371,
+      "routeId": "r267",
+      "stops": [
+        "istanbul",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5391,
+      "routeId": "r268",
+      "stops": [
+        "lagos",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5401,
+      "routeId": "r269",
+      "stops": [
+        "cairo",
+        "hong-kong"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5411,
+      "routeId": "r270",
+      "stops": [
+        "chicago",
+        "istanbul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5431,
+      "routeId": "r271",
+      "stops": [
+        "sao-paulo",
+        "auckland"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5441,
+      "routeId": "r272",
+      "stops": [
+        "johannesburg",
+        "jakarta"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5451,
+      "routeId": "r273",
+      "stops": [
+        "tokyo",
+        "perth"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5461,
+      "routeId": "r274",
+      "stops": [
+        "sydney",
+        "hong-kong"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5471,
+      "routeId": "r275",
+      "stops": [
+        "nairobi",
+        "vancouver"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5481,
+      "routeId": "r276",
+      "stops": [
+        "istanbul",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5491,
+      "routeId": "r277",
+      "stops": [
+        "sao-paulo",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5501,
+      "routeId": "r278",
+      "stops": [
+        "singapore",
+        "cairo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5511,
+      "routeId": "r279",
+      "stops": [
+        "tokyo",
+        "jakarta"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5521,
+      "routeId": "r280",
+      "stops": [
+        "dubai",
+        "hong-kong"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5531,
+      "routeId": "r281",
+      "stops": [
+        "santiago",
+        "sydney"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5541,
+      "routeId": "r282",
+      "stops": [
+        "lagos",
+        "vancouver"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5551,
+      "routeId": "r283",
+      "stops": [
+        "auckland",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5561,
+      "routeId": "r284",
+      "stops": [
+        "sydney",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5571,
+      "routeId": "r285",
+      "stops": [
+        "johannesburg",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5591,
+      "routeId": "r286",
+      "stops": [
+        "singapore",
+        "tokyo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5601,
+      "routeId": "r287",
+      "stops": [
+        "dubai",
+        "jakarta"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5611,
+      "routeId": "r288",
+      "stops": [
+        "santiago",
+        "nairobi"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5621,
+      "routeId": "r289",
+      "stops": [
+        "sao-paulo",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5631,
+      "routeId": "r290",
+      "stops": [
+        "tokyo",
+        "vancouver"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5641,
+      "routeId": "r291",
+      "stops": [
+        "houston",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5651,
+      "routeId": "r292",
+      "stops": [
+        "new-york",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5661,
+      "routeId": "r293",
+      "stops": [
+        "lagos",
+        "perth"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5671,
+      "routeId": "r294",
+      "stops": [
+        "nairobi",
+        "singapore"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5681,
+      "routeId": "r295",
+      "stops": [
+        "sydney",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5691,
+      "routeId": "r296",
+      "stops": [
+        "dubai",
+        "singapore"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5701,
+      "routeId": "r297",
+      "stops": [
+        "auckland",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5711,
+      "routeId": "r298",
+      "stops": [
+        "nairobi",
+        "jakarta"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5721,
+      "routeId": "r299",
+      "stops": [
+        "perth",
+        "cairo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5731,
+      "routeId": "r300",
+      "stops": [
+        "santiago",
+        "johannesburg"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5741,
+      "routeId": "r301",
+      "stops": [
+        "istanbul",
+        "vancouver"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5751,
+      "routeId": "r302",
+      "stops": [
+        "mexico-city",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5761,
+      "routeId": "r303",
+      "stops": [
+        "santiago",
+        "lagos"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5771,
+      "routeId": "r304",
+      "stops": [
+        "singapore",
+        "sydney"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5781,
+      "routeId": "r305",
+      "stops": [
+        "dubai",
+        "perth"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5791,
+      "routeId": "r306",
+      "stops": [
+        "johannesburg",
+        "istanbul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5801,
+      "routeId": "r307",
+      "stops": [
+        "cairo",
+        "auckland"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5811,
+      "routeId": "r308",
+      "stops": [
+        "sao-paulo",
+        "nairobi"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5821,
+      "routeId": "r309",
+      "stops": [
+        "vancouver",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5831,
+      "routeId": "r310",
+      "stops": [
+        "sydney",
+        "jakarta"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5841,
+      "routeId": "r311",
+      "stops": [
+        "lagos",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5851,
+      "routeId": "r312",
+      "stops": [
+        "santiago",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5861,
+      "routeId": "r313",
+      "stops": [
+        "istanbul",
+        "auckland"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5871,
+      "routeId": "r314",
+      "stops": [
+        "sao-paulo",
+        "johannesburg"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5881,
+      "routeId": "r315",
+      "stops": [
+        "perth",
+        "hong-kong"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5891,
+      "routeId": "r316",
+      "stops": [
+        "new-york",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5901,
+      "routeId": "r317",
+      "stops": [
+        "santiago",
+        "vancouver"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5911,
+      "routeId": "r318",
+      "stops": [
+        "johannesburg",
+        "dubai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5921,
+      "routeId": "r319",
+      "stops": [
+        "singapore",
+        "auckland"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5931,
+      "routeId": "r320",
+      "stops": [
+        "tokyo",
+        "hong-kong"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5941,
+      "routeId": "r321",
+      "stops": [
+        "santiago",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5951,
+      "routeId": "r322",
+      "stops": [
+        "nairobi",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5961,
+      "routeId": "r323",
+      "stops": [
+        "perth",
+        "vancouver"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5971,
+      "routeId": "r324",
+      "stops": [
+        "lagos",
+        "dubai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5981,
+      "routeId": "r325",
+      "stops": [
+        "hong-kong",
+        "jakarta"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 5991,
+      "routeId": "r326",
+      "stops": [
+        "nairobi",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6001,
+      "routeId": "r327",
+      "stops": [
+        "johannesburg",
+        "cairo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6011,
+      "routeId": "r328",
+      "stops": [
+        "sao-paulo",
+        "lagos"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6021,
+      "routeId": "r329",
+      "stops": [
+        "santiago",
+        "perth"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6031,
+      "routeId": "r330",
+      "stops": [
+        "new-york",
+        "vancouver"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6041,
+      "routeId": "r331",
+      "stops": [
+        "perth",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6051,
+      "routeId": "r332",
+      "stops": [
+        "lagos",
+        "auckland"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6061,
+      "routeId": "r333",
+      "stops": [
+        "chicago",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6071,
+      "routeId": "r334",
+      "stops": [
+        "jakarta",
+        "auckland"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6081,
+      "routeId": "r335",
+      "stops": [
+        "johannesburg",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6091,
+      "routeId": "r336",
+      "stops": [
+        "new-york",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6101,
+      "routeId": "r337",
+      "stops": [
+        "houston",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6111,
+      "routeId": "r338",
+      "stops": [
+        "lagos",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6121,
+      "routeId": "r339",
+      "stops": [
+        "johannesburg",
+        "auckland"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6131,
+      "routeId": "r340",
+      "stops": [
+        "vancouver",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6141,
+      "routeId": "r341",
+      "stops": [
+        "nairobi",
+        "istanbul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6151,
+      "routeId": "r342",
+      "stops": [
+        "singapore",
+        "hong-kong"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6161,
+      "routeId": "r343",
+      "stops": [
+        "lagos",
+        "istanbul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6171,
+      "routeId": "r344",
+      "stops": [
+        "nairobi",
+        "auckland"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6181,
+      "routeId": "r345",
+      "stops": [
+        "new-york",
+        "chicago"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6191,
+      "routeId": "r346",
+      "stops": [
+        "johannesburg",
+        "perth"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6201,
+      "routeId": "r347",
+      "stops": [
+        "auckland",
+        "vancouver"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6211,
+      "routeId": "r348",
+      "stops": [
+        "dubai",
+        "istanbul"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6221,
+      "routeId": "r349",
+      "stops": [
+        "mexico-city",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6231,
+      "routeId": "r350",
+      "stops": [
+        "santiago",
+        "auckland"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6241,
+      "routeId": "r351",
+      "stops": [
+        "lagos",
+        "cairo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6251,
+      "routeId": "r352",
+      "stops": [
+        "chicago",
+        "vancouver"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6261,
+      "routeId": "r353",
+      "stops": [
+        "nairobi",
+        "perth"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6271,
+      "routeId": "r354",
+      "stops": [
+        "chicago",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6281,
+      "routeId": "r355",
+      "stops": [
+        "vancouver",
+        "mexico-city"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6291,
+      "routeId": "r356",
+      "stops": [
+        "auckland",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6301,
+      "routeId": "r357",
+      "stops": [
+        "dubai",
+        "cairo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6311,
+      "routeId": "r358",
+      "stops": [
+        "singapore",
+        "perth"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6321,
+      "routeId": "r359",
+      "stops": [
+        "auckland",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6341,
+      "routeId": "r360",
+      "stops": [
+        "lagos",
+        "johannesburg"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6351,
+      "routeId": "r361",
+      "stops": [
+        "nairobi",
+        "dubai"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6361,
+      "routeId": "r362",
+      "stops": [
+        "perth",
+        "jakarta"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6371,
+      "routeId": "r363",
+      "stops": [
+        "vancouver",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6381,
+      "routeId": "r364",
+      "stops": [
+        "sao-paulo",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6391,
+      "routeId": "r365",
+      "stops": [
+        "nairobi",
+        "cairo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6401,
+      "routeId": "r366",
+      "stops": [
+        "perth",
+        "sydney"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6411,
+      "routeId": "r367",
+      "stops": [
+        "singapore",
+        "jakarta"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6421,
+      "routeId": "r368",
+      "stops": [
+        "sao-paulo",
+        "santiago"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6431,
+      "routeId": "r369",
+      "stops": [
+        "lagos",
+        "nairobi"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6441,
+      "routeId": "r370",
+      "stops": [
+        "mexico-city",
+        "houston"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6451,
+      "routeId": "r371",
+      "stops": [
+        "istanbul",
+        "cairo"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6461,
+      "routeId": "r372",
+      "stops": [
+        "lima",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6471,
+      "routeId": "r373",
+      "stops": [
+        "nairobi",
+        "johannesburg"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6481,
+      "routeId": "r374",
+      "stops": [
+        "perth",
+        "auckland"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6491,
+      "routeId": "r375",
+      "stops": [
+        "sydney",
+        "auckland"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6501,
+      "routeId": "r376",
+      "stops": [
+        "santiago",
+        "lima"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6511,
+      "routeId": "r377",
+      "stops": [
+        "sao-paulo",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    },
+    {
+      "tick": 6521,
+      "routeId": "r378",
+      "stops": [
+        "santiago",
+        "buenos-aires"
+      ],
+      "vehicles": 1,
+      "via": "line",
+      "position": null,
+      "appended": true
+    }
+  ]
+}

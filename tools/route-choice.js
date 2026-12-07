@@ -1,0 +1,147 @@
+#!/usr/bin/env node
+/*
+ * Does a stop list change what a greedy bot builds?
+ *
+ * Runs the same bot twice — once opening paired lanes only, once also allowed to add
+ * a stop to an existing route — and prints the two sets of routes side by side, the
+ * divergence between them, and the pacing cost of the change. This is the measurement
+ * behind Task 1.7's gate; the bot itself lives in tools/balance-sim.js so both modes
+ * are the same player.
+ *
+ *   node tools/route-choice.js
+ *   node tools/route-choice.js --hours=2 --json > tests/fixtures/gate-result.json
+ *
+ * Until Tasks 2.2/2.3 ship Game.addStopInfo()/Game.addStop() there is no way to add a
+ * stop, so both modes are identical by construction and the gate cannot pass yet. That
+ * is the expected starting number, and the report says so.
+ */
+"use strict";
+
+const { runSim } = require("./balance-sim.js");
+
+const args = process.argv.slice(2);
+const hours = Number((args.find((arg) => arg.startsWith("--hours=")) || "").split("=")[1]) || 2;
+const json = args.includes("--json");
+
+const twoCity = runSim({ hours, stopSearch: false });
+const search = runSim({ hours, stopSearch: true });
+
+for (const result of [twoCity, search]) {
+  if (!result.ok) {
+    console.error(`data problems:\n  ${result.dataErrors.join("\n  ")}`);
+    process.exit(1);
+  }
+}
+
+const supported =
+  typeof search.Game.addStopInfo === "function" && typeof search.Game.addStop === "function";
+
+// One record per route, in the order routes first appeared, carrying its final stop list.
+function summarise(result) {
+  const routes = new Map();
+  for (const entry of result.openedLog) {
+    if (!routes.has(entry.routeId)) {
+      routes.set(entry.routeId, { tick: entry.tick, stops: [], vehicles: 0, additions: 0, reordered: false });
+    }
+    const route = routes.get(entry.routeId);
+    route.stops = entry.stops;
+    route.vehicles = entry.vehicles;
+    if (entry.via === "stop") {
+      route.additions += 1;
+      if (entry.appended === false) route.reordered = true;
+    }
+  }
+  return [...routes.values()].sort((a, b) => a.tick - b.tick);
+}
+
+// Overlap of the two networks, by unordered stop set, so a reorder alone is not a miss.
+function jaccard(left, right) {
+  const key = (route) => [...route.stops].sort().join("+");
+  const a = new Set(left.map(key));
+  const b = new Set(right.map(key));
+  if (a.size === 0 && b.size === 0) return 1;
+  let shared = 0;
+  for (const entry of a) if (b.has(entry)) shared += 1;
+  return shared / (a.size + b.size - shared);
+}
+
+const paired = summarise(twoCity);
+const composed = summarise(search);
+const first = (routes) => routes.slice(0, 12);
+
+const multiStop = first(composed).filter((route) => route.stops.length >= 3).length;
+const reordered = first(composed).filter(
+  (route) => route.stops.length >= 3 && route.reordered
+).length;
+const overlap = jaccard(paired, composed);
+
+const clockDeltas = {};
+let maxAbs = 0;
+for (const [id, at] of twoCity.milestones) {
+  if (!search.milestones.has(id)) continue;
+  const other = search.milestones.get(id);
+  const pct = at > 0 ? ((other - at) / at) * 100 : 0;
+  clockDeltas[id] = Math.round(pct * 10) / 10;
+  if (Math.abs(pct) > maxAbs) maxAbs = Math.abs(pct);
+}
+
+const scale = search.Game.CONFIG.networkValueScale;
+const report = {
+  hours,
+  scale: scale === undefined ? null : scale,
+  supported,
+  modes: {
+    twoCity: { opened: paired.length, first12: first(paired) },
+    stopSearch: { opened: composed.length, first12: first(composed) },
+  },
+  divergence: { multiStop, reordered, jaccard: Math.round(overlap * 1000) / 1000 },
+  clocks: { maxAbsPct: Math.round(maxAbs * 10) / 10, deltas: clockDeltas },
+};
+
+const clock = (secondsAway) => {
+  const total = Math.max(0, Math.round(secondsAway));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m ${String(s).padStart(2, "0")}s`;
+};
+
+const line = (route) => `${route.stops.join(" → ")}${route.stops.length > 2 ? " → (loop)" : ""}`;
+
+if (json) {
+  console.log(JSON.stringify(report, null, 2));
+} else {
+  console.log(`Freight Baron route choice — ${hours} simulated hours\n`);
+
+  for (const [title, routes] of [
+    ["two-city bot", paired],
+    ["stop-search bot", composed],
+  ]) {
+    console.log(`${title} · ${routes.length} routes opened`);
+    for (const route of first(routes)) {
+      console.log(`  ${clock(route.tick).padEnd(8)} ${line(route)}`);
+    }
+    console.log("");
+  }
+
+  console.log("divergence");
+  console.log(
+    `  stop search        ${supported ? "available" : "unavailable until Tasks 2.2/2.3 add addStopInfo/addStop"}`
+  );
+  console.log(`  routes with 3+ stops  ${multiStop} of the first 12`);
+  console.log(`  reordered orders      ${reordered} of the first 12`);
+  console.log(`  Jaccard overlap       ${overlap.toFixed(3)}`);
+
+  console.log("\npacing vs the two-city bot");
+  for (const [id, pct] of Object.entries(clockDeltas)) {
+    console.log(`  ${id.padEnd(28)} ${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`);
+  }
+  console.log(`  worst               ±${maxAbs.toFixed(1)}%`);
+
+  console.log("\ngate");
+  console.log(`  a  ${multiStop >= 3 ? "pass" : "FAIL"}  ${multiStop}/12 routes with 3+ stops in a reordered order`);
+  console.log(`  b  ${overlap <= 0.8 ? "pass" : "FAIL"}  overlap ${overlap.toFixed(3)} (needs ≤ 0.800)`);
+  if (!supported) {
+    console.log("  both fail for the same reason: stops do not exist yet. Slice 1, then Task 1.7.");
+  }
+}

@@ -1,0 +1,509 @@
+# Freight Baron × OpenTTD — the network core
+
+**Date** 2026-12-07 · **Branch** `freebuff/885d0518475471e6aae931b3` · **Status** ready to execute
+
+## 1. Goal and thesis
+
+Freight Baron already has the OpenTTD *vocabulary* — industries with inputs, town growth, rivals,
+subsidies, a world map of 28 real cities — but the loop underneath it is "profit = lines × vehicles".
+The player's only real decisions are *which pair* and *how many*.
+
+The change: **income becomes a function of network quality, not line count.** A route becomes an
+ordered loop of up to five cities, vehicles call at every stop in order, payment depends on how far
+a load actually rode, on how fast, and on how well each station is being served. Opening a third stop
+on an existing route then competes with opening a whole new line — which is the decision OpenTTD
+players actually make, and the one an idle game can make repeatedly.
+
+Everything below stays idle-safe: cash never goes below zero, nothing is lost by being away, and no
+mechanic has a death spiral.
+
+## 2. Scope
+
+| Slice | Content | Ships |
+| --- | --- | --- |
+| 0 | Measurement rig: headless loader, baseline fixture, route dump, order-searching bot | tooling only, no gameplay change |
+| 1 | **Network core**: `route.stops`, per-leg movement, courier loading, payment by ridden distance, station ratings, transit decay, **bot-divergence gate** | the mechanic |
+| 2 | **Order UI**: stop rows on the route card, add/remove/reorder a stop, build-modal projection | the mechanic becomes playable |
+| 3 | Retune + hint text + automation awareness (only after the gate passes) | polish |
+| A | *Deferred*: finance/loans/interest, industry drift/neglect/revival, buyouts, competitor AI | not now |
+| B | *Deferred*: splitting `game.js` into `assets/sim/*.js` | not now |
+
+Why the cuts:
+
+- **Ratings and decay before stops would be decoration.** Payment is already made once per arrival
+  (`deliver()`, game.js:443) and the price already grows with distance (`pricePerUnit`, game.js:139),
+  so income per second already falls with haul length: rate ∝ `(1 + km/3000) / (2·km/speed)`. Decay
+  adds a *fourth* penalty to the same axis and, with only two cities, collapses to a per-route
+  constant. It only earns its keep when a detour or a badly ordered stop exists.
+- **Finance, buyouts and industry drift are the largest code in the old plan and the least of the
+  feel.** They are preserved in Appendix A so nothing is lost.
+- **The module split buys no player-visible benefit** and forces a balance-parity detour first.
+  Criteria for revisiting it are in Appendix B.
+
+## 3. Global constraints (non-negotiable)
+
+1. **No build step.** Static files served as-is from the repo root; GitHub Pages and the Android
+   WebView APK load the same tree. No bundler, no `package.json` dependency, no transpile.
+2. **No network calls from the game.** The only `fetch` in the project is `sw.js`'s own shell.
+3. **Offline-first.** `sw.js` cache version is bumped only when the shipped file set changes; this
+   plan adds no shipped files, so it must stay `freight-baron-v3`.
+4. **Save compatibility.** Storage key stays `freight-baron-save-v3`. Old saves must load losslessly
+   through `sanitize()`; new saves must load in the current build with the new fields defaulted.
+5. **Phones.** Every interactive target ≥ 44 px; no new `@media` breakpoints (the seven in
+   `styles.css` are fixed); 1280×900 desktop layout must not regress.
+6. **No `innerHTML` from saved or remote data.** Saved state is hostile input.
+7. **Tests are `node --test` over `vm`** — no dependencies, no install step.
+
+## 4. Review focus
+
+1. Does an old v5 save (2-city routes, no `stops`) still load with the same cash, routes and
+   vehicles, and does a new save round-trip?
+2. Is every payment computed from *ridden* distance, so a 3-stop route cannot print money by
+   splitting a haul into two legs?
+3. Does a vehicle visit stops in the stated order, including empty legs, and does it never carry
+   cargo that no later stop accepts?
+4. Does `incomePerSecond()` — and therefore `creditAway()` — reflect the new per-leg projection
+   without double counting dock waits?
+5. Did the bot-divergence gate in Task 1.7 actually run, and what did it print?
+
+## 5. Design
+
+### 5.1 A route is an ordered loop
+
+```js
+route = {
+  id: "r7",
+  stops: ["rotterdam", "chicago", "houston"],  // 2..CONFIG.maxStops, closed loop
+  openedAt: 1234,
+  vehicles: [ { tier, stopIndex, t, cargo, load, hauledKm, moving, wait } ],
+}
+```
+
+`stopIndex` is the stop the vehicle is *heading to* (or standing at while loading). Direction is no
+longer stored; the loop is implicit. A two-stop route is exactly today's route, so the mechanics
+below reduce to current behaviour at `stops.length === 2`.
+
+`isLinked(a, b)` becomes: both cities are **adjacent** stops on some route, in either order. That
+allows a triangle (A–B, B–C, C–A) while still refusing a duplicate lane.
+
+### 5.2 Courier rule (what a vehicle loads)
+
+At each stop, in order:
+
+1. **Unload first.** If the vehicle carries cargo this stop accepts, deliver all of it and get paid.
+2. **Then load.** Consider this city's outgoing cargo — its industry's product, else passengers — and
+   keep only cargo that some **later stop in the loop** accepts. Among those, take the one with the
+   best `value·(1 + km/haulKm)` where `km` is the distance to the nearest accepting stop.
+3. The vehicle **always visits every stop**, even if it is empty on that leg. Empty legs are the
+   price of a badly ordered route; that is what makes stop order a decision.
+
+Cargo is therefore never stuck: by construction a later stop accepts it. `tests/routing.test.js`
+asserts this invariant on a randomized 500-route fuzz.
+
+### 5.3 Payment
+
+One payment per unload, for the units delivered:
+
+```js
+const hauled = vehicle.hauledKm;               // distance ridden since this load began
+const sticker = cargo.value * (1 + hauled / CONFIG.haulKm);
+const amount = units * sticker
+  * stationFactor(destId)      // 0.74 .. 1.00, §5.4
+  * paymentDecay(hauled, age)  // 0.35 .. 1.00, §5.5
+  * pressureMult(destId, cargo) * demandFactor(destId, cargo)
+  * (1 - rivalShare(destId, cargo))
+  * globalMultiplier() * routeBoost(route);
+```
+
+`hauledKm` accumulates per leg on the vehicle and resets when the load is delivered. At
+`stops.length === 2` it equals `routeKm(route)`, so the formula is bit-identical to today for
+existing routes — the compatibility test in Task 1.4 pins that.
+
+Splitting a haul across two legs cannot print money: distance is ridden, not awarded per leg, and
+the `value` constant is paid once per unit rather than once per leg.
+
+### 5.4 Station rating
+
+Per city, no per-cargo split. Lazily computed — nothing ticks 28 cities every second.
+
+```js
+state.stations[cityId] = { last: time, score: number, at: time };
+
+stationRating(cityId, now):
+  if no record          -> CONFIG.ratingNeutral            // 0.7075
+  score' = score * exp(-(now - at) / ratingMemorySeconds)   // lazy decay
+  fresh  = clamp(1 - (now - last) / ratingMemorySeconds, 0, 1)
+  freq   = clamp(score' / ratingCallsTarget, 0, 1)
+  return 0.35 + 0.65 * (0.55 * fresh + 0.45 * freq)         // 0.35 .. 1.00
+
+on arrival at cityId:
+  score = score' + 1; last = now; at = now
+
+stationFactor(id) = 0.6 + 0.4 * stationRating(id, playtime) // 0.74 .. 1.00
+```
+
+A never-served station sits at the neutral 0.7075 (0.35 + 0.65·0.55) — deliberately a little
+generous, so a new line is not born punished, and one call improves it (fresh = 1, freq = 1/6 →
+0.756). Abandon a station and it falls toward 0.35 on its own, with no timer and no CPU cost.
+
+This is service quality only. Market saturation stays in `pressureMult`; competition stays in
+`rivalShare`. Three separate numbers, three separate causes, one hint line each.
+
+### 5.5 Transit decay
+
+```js
+age    = playtime - vehicle.loadedAt;                  // set at departure, excludes dock wait
+window = CONFIG.decayWindowLegs * hauled / TIERS[0].speed;
+paymentDecay = clamp(1 - age / window, 0.35, 1);
+```
+
+With `decayWindowLegs = 4`: a lorry at reference speed pays ~0.75, a hyperloop (550 km/s) ~0.98, and
+every `handlingSeconds` at an intermediate stop costs a little more. The benchmark is the *slowest
+vehicle in the game*, so upgrading a fleet compounds with throughput instead of duplicating it.
+
+### 5.6 Constants (all in `assets/data.js` `CONFIG`)
+
+| key | value | why |
+| --- | --- | --- |
+| `maxStops` | `5` | five 44 px rows fit the card at 360 px without a scroll manager |
+| `ratingMemorySeconds` | `180` | a call every 3 min holds a station near neutral |
+| `ratingCallsTarget` | `6` | one call / 30 s saturates `freq` |
+| `ratingNeutral` | `0.7075` | 0.35 + 0.65·0.55, slightly generous to new stations |
+| `decayWindowLegs` | `4` | lorry ≈ 0.75, top tier ≈ 0.98 |
+| `decayFloor` | `0.35` | a pathological route still pays a third |
+| `networkValueScale` | `1.00` | ships untuned so the gate measures the raw mechanic; tuned only after it passes (Task 1.7) |
+
+## 6. Data model and migration
+
+`freshState()` goes from `version: 5` to `version: 6` and gains:
+
+```js
+stations: {},           // cityId -> { last, score, at }
+```
+
+Routes gain `stops`; vehicles gain `stopIndex`, `hauledKm`, `loadedAt`, and lose `dir`.
+
+`route.a` / `route.b` survive Slice 1 as **derived aliases** of `stops[0]` / `stops[1]` (24 read
+sites across `game.js` and `ui.js`). Tasks 1.2–1.6 rewrite most of those sites anyway; keeping the
+aliases means the balance sim, the automation and the whole of `ui.js` keep running untouched while
+the simulation is rebuilt underneath them. Task 2.4 deletes the aliases once nothing reads them.
+
+`sanitize()` migration, in order:
+
+1. `stops`: if `raw.stops` is an array, keep known, de-duplicated ids; else if `raw.a`/`raw.b` are
+   known ids, `[raw.a, raw.b]`; else drop the route. Clamp to `maxStops`, floor at 2.
+2. `stopIndex`: clamp from `raw.stopIndex` or from `raw.dir` (0 → 0, 1 → 1) or 0.
+3. `hauledKm`, `loadedAt`: default `0` / `playtime`.
+4. `stations`: accept only known ids with finite numbers; re-clamp `score` to `0..ratingCallsTarget*2`
+   and `last`/`at` to `0..playtime`.
+5. Every existing guard (tier by id via `savedTierIndex`, office/techs/milestones whitelists,
+   `nextRouteId`, `lastSeen`) is untouched.
+
+No storage-key change: `sanitize` is the migration. Test fixture: a hand-written v5 save with three
+routes and mixed tiers, committed as `tests/fixtures/save-v5.json`.
+
+## 7. Slice 0 — measurement rig (no gameplay change)
+
+### Task 0.1 — `tools/headless.js`
+
+Files: `tools/headless.js` (new), `tests/harness.test.js` (new)
+
+1. Write `tests/harness.test.js`:
+   - `loadGame()` returns `{ Game, state, data }`
+   - `Game.init()` → `state.cash === 5000`, `state.routes.length === 0`
+   - `Game.tick(1)` returns a finite number and advances `state.playtime` by 1
+2. Run `node --test tests/harness.test.js` → fails, `Cannot find module '../tools/headless.js'`.
+3. Write `tools/headless.js`: a `vm` context with the same sandbox `tools/balance-sim.js` already
+   builds (store-backed `localStorage`, `btoa`/`atob`, `setTimeout`, `Date`), loading
+   `assets/data.js` then `assets/game.js`; export `loadGame()` and `advance(Game, seconds, step)`
+   that calls `Game.tick` in 1 s steps and returns income. `assets/world.js` is **not** loaded (it is
+   SVG geometry, not simulation) — note that in a comment so nobody wonders.
+4. Run → passes. `node -e "require('./tools/headless.js')"` also passes.
+5. Commit.
+
+### Task 0.2 — baseline fixture
+
+Files: `tools/balance-sim.js` (edit), `tests/fixtures/balance-baseline.json` (new)
+
+1. Add a `--json` flag to `tools/balance-sim.js` that prints
+   `{ hours, ok, milestone: { id: seconds }, cashAt: { seconds: cash }, routes: [[a,b],…] }` instead of
+   the table. Keep the human table as the default output. `cashAt` has one key per snapshot the run
+   reached — a 2 h run yields 60…5400 s, not 7200 — so compare only keys present in both fixtures.
+2. Run `node tools/balance-sim.js --hours=2 --json > tests/fixtures/balance-baseline.json`
+   (twice; confirm byte-identical — the sim must be deterministic before it is a gate).
+3. Commit the fixture. Every later slice diffs against it.
+
+### Task 0.3 — route dump and an order-searching bot
+
+Files: `tools/route-choice.js` (new), `tools/balance-sim.js` (edit), `tests/fixtures/route-baseline.json` (new)
+
+**Before anything else**, lift the bot out of the CLI: `balance-sim.js` exports
+`runSim({ hours, stopSearch })`, keeps its printing behind `require.main === module`, and loads
+through `tools/headless.js`. One bot with two entry points — two copies would make the comparison
+meaningless. Re-diff the fixture after this and expect it byte-identical.
+
+1. Add `--dump-routes=path` to the sim: write `{ hours, stopSearch, routes: [{ tick, routeId, stops,
+   vehicles, via, position, appended }] }` as routes open. Leave the `routes: [[a,b],…]` field of
+   `--json` exactly as it is, so the pacing fixture does not churn.
+2. New `tools/route-choice.js`: accepts `--hours=` and `--json`, and runs the bot with
+   `stopSearch: false` (two cities only) and `stopSearch: true`. The stop search prices every
+   candidate third city and every insertion position with `Game.addStopInfo()`, and only then calls
+   `Game.addStop()` — never mutate-then-measure, because `removeStop` refunds nothing and trials
+   would burn cash. Capability-check both: until Tasks 2.2/2.3 they do not exist, so both modes are
+   the same bot and the gate cannot pass yet. Prints:
+   - first 12 opened routes for each mode,
+   - Jaccard overlap of the two stop-set collections,
+   - how many routes chose 3+ stops and how many of those have an order that is **not** the discovery
+     order,
+   - milestone clock deltas as a percentage.
+
+   `--json` writes `{ scale, modes, divergence: { multiStop, reordered, jaccard }, clocks }` so
+   Task 1.7 can save the gate fixture without scraping the table.
+3. `tests/fixtures/route-baseline.json` = the `stopSearch: false` dump, committed.
+4. Run `node tools/route-choice.js` → today both modes are identical (overlap 1.0, 0 multi-stop
+   routes) because `stops` does not exist yet. That is the expected starting number, not a failure.
+5. Commit.
+
+> The bot is the only reason the gate in Task 1.7 can mean anything: it must be *able* to express an
+> order preference, or "no divergence" would be true by construction.
+>
+> A 2 h run takes ~40 s and the comparison runs the bot twice, so use `--hours=1` while iterating and
+> reserve the full 2 h for the gate itself.
+
+## 8. Slice 1 — network core (stops + ratings + decay)
+
+Every task is test-first, and each task ends with `node --test tests/` green and a commit.
+
+### Task 1.1 — `stops` enters the model
+
+Files: `assets/game.js`, `tests/routing.test.js` (new), `tests/fixtures/save-v5.json`
+
+1. Tests:
+   - `buildRoute("rotterdam","chicago")` → `route.stops` deep-equals `["rotterdam","chicago"]`, and
+     the aliases agree: `route.a === stops[0]`, `route.b === stops[1]` (pinned so they cannot drift).
+   - a v5 fixture with `{a,b}` routes loads with `stops` populated, cash/routes/vehicles preserved.
+   - `sanitize` drops a route with an unknown id, de-duplicates `["a","a"]`, clamps 9 stops to 5.
+2. Run → fails.
+3. In `game.js`: `buildRoute` writes `stops` and derives `a`/`b` from the first two stops;
+   `sanitize` migrates per §6 and re-derives the aliases. Do **not** touch the 24 `route.a` /
+   `route.b` read sites yet — the alias keeps `ui.js`, the automation and the sim running while the
+   simulation is rebuilt under them. No `ui.js` change at all in this task. Add `stopsOf(route)` and
+   `legKm(route, i)` (great-circle between `stops[i]` and `stops[(i+1) % length]`), cached on the
+   route in a `Map` invalidated by `invalidateLoaders()`. `isLinked` becomes adjacency.
+4. Run → passes. Sim still runs: `node tools/balance-sim.js --hours=1` matches the baseline fixture.
+5. Commit.
+
+### Task 1.2 — per-leg movement
+
+Files: `assets/game.js`, `tests/routing.test.js`
+
+1. Tests: a 3-stop route's vehicle advances `stopIndex` 0 → 1 → 2 → 0, spending
+   `handlingSeconds + legKm/speed` on each leg; a single `tick(0.1)` never crosses two stops; a
+   `tick(10_000)` lands on a valid stop rather than looping forever (the existing `guard < 40`).
+2. Run → fails.
+3. Rewrite `tickVehicles` around `stopIndex` and `legKm`; keep the `guard` and the `fresh` arrival
+   bookkeeping. `deliver` takes the destination stop index.
+4. Run → passes; 2-stop pacing unchanged.
+5. Commit.
+
+### Task 1.3 — courier loading
+
+Files: `assets/game.js`, `tests/routing.test.js`
+
+1. Tests, on a fabricated 3-stop route (farm at A, food plant at B, city C):
+   - the vehicle loads A's grain only if a later stop accepts it, and unloads it at B;
+   - an empty leg still advances `stopIndex` and still costs time;
+   - fuzz: 500 random loops, assert no vehicle leaves a stop carrying cargo that no later stop accepts,
+     and assert `load ≤ capacity`.
+2. Run → fails.
+3. Implement `nextLoad(route, index)`: outgoing cargo of `stops[index]` filtered by "accepted by some
+   later stop", best `value·(1 + km/haulKm)`. `loadAtStation` uses it; set `hauledKm = 0` on a fresh
+   load and reset on delivery.
+4. Run → passes.
+5. Commit.
+
+### Task 1.4 — payment by ridden distance
+
+Files: `assets/game.js`, `tests/payment.test.js` (new)
+
+1. Tests:
+   - **compatibility:** a 2-stop route's `deliver()` amount equals the pre-change formula for the same
+     load, price and multipliers (hard-coded expected number, ±1e-6).
+   - **no leg-splitting exploit:** a load A→B→C pays `value·(1 + (dAB+dBC)/3000)`, strictly less than
+     two separate loads would pay.
+   - decay bounds: 0.35 ≤ decay ≤ 1; reference-speed lorry ≈ 0.75 on a clean leg.
+   - `loadedAt` is set at departure, so a 300 s dock wait does not lower payment.
+2. Run → fails.
+3. `deliver` uses `vehicle.hauledKm`; add `paymentDecay(hauledKm, age)`.
+4. Run → passes.
+5. Commit.
+
+### Task 1.5 — station ratings
+
+Files: `assets/game.js`, `tests/rating.test.js` (new)
+
+1. Tests: never-served city is exactly `0.7075`; after one call with `now = last` → 0.756 ± 1e-3;
+   after `3 × ratingMemorySeconds` with one call → back near 0.35; `exp` decay is monotone;
+   `stationFactor` stays inside `[0.74, 1.0]`; sanitation of a hostile `stations` block
+   (`{rotterdam: "x"}`, `{__proto__: {...}}`) cannot throw or pollute.
+2. Run → fails.
+3. Implement per §5.4; call the arrival hook from `deliver`.
+4. Run → passes.
+5. Commit.
+
+### Task 1.6 — projections: `routePlan`, `routeInfo`, `incomePerSecond`
+
+Files: `assets/game.js`, `assets/ui.js`, `tests/projection.test.js` (new)
+
+1. Tests:
+   - `routePlan(route).rate` for a 2-stop route equals `routeInfo(route).rate` today (±1e-9).
+   - a 3-stop plan's projected rate counts every leg, includes empty legs, and is ≤ the sum of its
+     pairwise `laneEstimate`s (sharing a fleet can never beat running each pair separately).
+   - `incomePerSecond()` equals the sum of `routePlan().rate` across routes.
+2. Run → fails.
+3. Introduce `routePlan(route)` as the single projection both the card and the bot use; rewrite
+   `routeInfo` and `laneEstimate` on top of it; update `incomePerSecond`. `ui.js` keeps calling
+   `Game.routeInfo`.
+4. Run → passes. `creditAway` now follows automatically — assert a 1 h credit is within 1 % of the
+   simulated hour.
+5. Commit.
+
+### Task 1.7 — **the bot-divergence gate**, then retune
+
+Files: `assets/data.js`, `tools/route-choice.js` (edit), `tests/fixtures/gate-result.json` (new)
+
+Measure the mechanic before tuning it. `networkValueScale` must still be `1.00` when the gate runs:
+that knob only rescales money, so measuring after a balance pass would let a decorative mechanic hide
+behind a tuning change. Two blocks of numbers, in this order, both kept.
+
+1. **Untuned.** With `networkValueScale = 1.00`, run
+   `node tools/route-choice.js --json > tests/fixtures/gate-result.json` and keep the `untuned` block:
+   conditions (a) and (b), the raw milestone clocks and the 2 h sim's `cashAt`. Income will sit
+   ~25–35 % under baseline (0.75 decay × ~0.9 rating); that is the mechanic talking, not a bug.
+2. **The gate, on the untuned numbers:**
+
+   | # | Condition | Basis |
+   | --- | --- | --- |
+   | a | ≥ 3 of the first 12 opened routes have 3+ stops **and** an order that is not the discovery order | a rational player must have a reason to reorder |
+   | b | Jaccard overlap with the two-city baseline ≤ 0.80 | the mechanic changes ≥ 20 % of choices |
+
+   If either misses: **stop.** Do not tune, do not build the UI slice. A tuning pass cannot create a
+   decision difference, so it must never be allowed to stand in for one — report that the mechanic
+   does not pay and the plan stops here.
+3. **Tuned.** Only once (a) and (b) pass, set `CONFIG.networkValueScale` — one knob — so the 2 h
+   milestone clocks land within ±25 % of `balance-baseline.json` (condition (c): a better game, not a
+   slower one). Do not touch `haulKm`, `TIERS` or `TECHS`. Rerun the same command and keep the
+   `tuned` block beside the untuned one in `gate-result.json`.
+4. Paste both blocks into "Gate result" below with the date and the chosen scale, then commit.
+
+> The gate proves the mechanic *can* change a competent player's choices; it cannot prove it is fun.
+> That still needs one manual session — noted, not automated.
+
+## 9. Slice 2 — order UI
+
+Only after the gate passes.
+
+### Task 2.1 — stop rows on the route card
+
+Files: `assets/ui.js`, `assets/styles.css`, `tests/` (none — DOM is manual)
+
+1. `metaMarkup` renders one row per stop: city, the cargo it sends onward, its station factor as a
+   plain phrase ("well served" / "neglected"), and the leg's projected `£/s`.
+2. Those rows carry `data-testid="stop-row"` so manual checks are quick, and every row's buttons are
+   ≥ 44 px (`.row-note` button sizing in `styles.css`, no new breakpoint).
+3. Manual: 1280×900, a 5-stop route, no overflow; 360 px, rows wrap without horizontal scroll.
+
+### Task 2.2 — add a stop
+
+Files: `assets/ui.js`, `assets/game.js`, `tests/routing.test.js`
+
+1. Test first: `addStop(routeId, cityId, position)` refuses duplicates, refuses `> maxStops`, refuses
+   a city that shares no cargo either way, charges a survey fee (`buildCost` between the new neighbours,
+   halved), and leaves vehicles' `stopIndex` pointing at the same city they were heading to. Ship a
+   companion `addStopInfo(routeId, cityId, position)` — pure, no cash, no mutation, returning
+   `{ ok, fee, projectedRate }` — because `tools/route-choice.js` prices candidates with it; without
+   that split, every trial would pay a survey fee and the bot would search with a shrinking wallet.
+2. Implement; open the picker from the route card with the same chooser UI the map already uses.
+3. Test passes; manual check on desktop and phone.
+
+### Task 2.3 — reorder and remove
+
+Files: `assets/ui.js`, `assets/game.js`, `tests/routing.test.js`
+
+1. Tests: `moveStop(routeId, from, to)` permutes without losing a vehicle's destination city;
+   `removeStop` refuses below 2 stops and refunds nothing (removal is free, opening is not).
+2. UI: up/down buttons rather than drag — 44 px, keyboard-reachable, no new CSS machinery.
+3. Tests pass; manual reorder on a 4-stop route.
+
+### Task 2.4 — build-modal projection
+
+Files: `assets/ui.js`
+
+1. `openBuildModal` and `pickerPreview` show each leg's cargo, station note and `£/s`, and a
+   "then add a stop" line naming the best third city with its projected gain. Reuse `routePlan`.
+2. No new layout: same `.rows` and `.row` classes.
+3. **Delete the aliases.** Every `route.a` / `route.b` read becomes `route.stops[0]` /
+   `route.stops[1]` (or `stops[index]`), then `buildRoute` and `sanitize` stop writing `a`/`b`.
+   `code_search -F "route.a"` and `-F "route.b"` must return nothing but the fixtures. Update the
+   Task 1.1 alias assertion to assert absence, and the `a`/`b` expectations in
+   `tests/harness.test.js` (save round-trip), then confirm the 2 h sim still matches the baseline.
+
+## 10. Slice 3 — retune and polish (optional, after play)
+
+- **3.1** Re-run the 2 h and 6 h sims; confirm no plateau and no runaway; record numbers.
+- **3.2** Extend `routeHints` with two sentences: "Riga sees a vehicle every 4 min — its rating is
+  falling" and "this leg is slow for its distance, so it pays 78 %".
+- **3.3** Office managers: `routePlanner` may add a stop to an existing route when that beats a new
+  line, and `networkDirector` may drop a stop. Only if Slice 1's gate showed real separation.
+- **3.4** README: one paragraph and one row in the TTD comparison table.
+
+## Appendix A — deferred features (kept for reference)
+
+Not in this plan. Revisit only if Slice 1+2 show the network is fun and the game still feels thin
+*after* several hours of play.
+
+| Feature | Sketch | Pinned constants from the earlier draft |
+| --- | --- | --- |
+| Finance | loan up to `0.4 × companyValue`, interest `1.5 %/min`, repaid from cash, floor at 0 | — |
+| Upkeep | per-vehicle running cost per tier | `round(cost × 0.0009)` per second |
+| Living industries | output drifts ±10 % toward `[0.6, 1.4]` of base every 5 min; neglected > 20 min decays; revival costs `output × 2000` | `industryDriftSeconds 300`, `industryNeglectSeconds 1200` |
+| Buyouts / share combat | rival acquires 2 shares or cash `250000 × 1.8^bought`, each bought rival `+4 %` global | — |
+
+Why deferred: each is a *second* economy layered on a loop that has not yet been changed at all. Cash
+already has a sink (lines, vehicles, tech, office) and the idle audience reads upkeep as punishment.
+
+## Appendix B — deferred refactor: `assets/sim/*.js`
+
+`game.js` is 1588 lines and `ui.js` 1891; a four-way split was in the earlier draft. Deferred because
+it changes no behaviour, forces a parity pass before any gameplay work, and would put a `sw.js` shell
+change (and cache bump) in the middle of a mechanics change.
+
+Revisit when any one of these is true: a single file passes 2 500 lines; a second person works on the
+simulation; profiling shows the section is a hotspot. When it happens, split along the seams that
+already exist (`routing` / `stations` / `payment`), keep the IIFE-over-`state` shape, and verify with
+`tools/headless.js` + the balance fixture — which this plan builds anyway.
+
+## Gate result
+
+_(filled in by Task 1.7; leave blank until then)_
+
+## Verification log
+
+- **Task 0.1** 2026-12-07 — `node --test tests/harness.test.js`: 8 pass, 0 fail. Covers a fresh start
+  on `startingCash`, a finite income from `tick`, fixed-step `advance()` with the sandbox clock
+  following it, a 600 s run that actually earns, an export → import round-trip through the stubbed
+  storage, and two identical 600 s runs producing identical state.
+- **Task 0.2** 2026-12-07 — `node tools/balance-sim.js --hours=2 --json` run twice, `diff -q`
+  byte-identical (18 852 bytes). Fixture: 27 milestones, 378 routes opened, `cashAt` 60 → 1 214.91,
+  600 → 7 848.95, 1 800 → 11 323.44, 3 600 → 25 287.82. Captured before any Slice 1 change, so it is
+  the parity reference for Tasks 1.1–1.6.
+- **Task 0.2 note** — a 2 h run's last snapshot is 90 min, so there is no 7 200 key; the sim stops
+  before minute 120. Compare only the keys a run actually reached.
+- **Task 0.3** 2026-12-07 — `balance-sim.js` now loads through `tools/headless.js`, and the 2 h
+  fixture stayed byte-identical after that refactor (`diff -q` clean), so the shared loader changed
+  no numbers. `--dump-routes` wrote `tests/fixtures/route-baseline.json`: 378 routes, first
+  `shanghai → seoul` at 1 s, last `santiago → buenos-aires` at 6 521 s. `tools/route-choice.js` at
+  2 h: both modes 378 routes, Jaccard 1.000, 0 multi-stop, worst clock delta ±0.0 % — the expected
+  starting number, with `supported: false` because `addStopInfo`/`addStop` arrive in Tasks 2.2/2.3.
+  `--json` at 1 h is deterministic across runs and reports `{ scale: null, supported: false,
+  divergence }`.
