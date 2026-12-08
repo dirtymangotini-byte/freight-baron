@@ -822,6 +822,19 @@
     return `Survey ${money(info.fee)} · no change in rate`;
   }
 
+  // The price rides on the button, so growing cash only has to re-check it, not reprice it.
+  function setStopFee(button, info) {
+    if (!button) return;
+    button.dataset.fee = info && info.ok ? info.fee : "";
+    syncStopFee(button);
+  }
+
+  function syncStopFee(button) {
+    if (button) {
+      button.disabled = !button.dataset.fee || Game.state.cash < Number(button.dataset.fee);
+    }
+  }
+
   function stopList(route, info) {
     const stops = Game.stopsOf(route);
     const rows = stops.map((cityId, index) => {
@@ -850,6 +863,7 @@
 
     const full = stops.length >= CONFIG.maxStops;
     const nextCity = TOWNS.find((city) => !stops.includes(city.id));
+    const price = full || !nextCity ? null : Game.addStopInfo(route.id, nextCity.id, stops.length);
     const options = TOWNS.filter((city) => !stops.includes(city.id))
       .map((city) => `<option value="${city.id}">${city.name}</option>`)
       .join("");
@@ -862,13 +876,9 @@
           ${full ? '<option value="">Five stops is the limit</option>' : options}
         </select>
         <button class="btn btn-small" type="button" data-action="stop-add" data-route="${route.id}"
-          ${full ? "disabled" : ""}>Add</button>
+          data-fee="${price ? price.fee : ""}">Add</button>
       </div>
-      <p class="stop-add-note" data-stop-note="${route.id}">${
-        full || !nextCity
-          ? ""
-          : stopAddNote(Game.addStopInfo(route.id, nextCity.id, stops.length))
-      }</p>
+      <p class="stop-add-note" data-stop-note="${route.id}">${price ? stopAddNote(price) : ""}</p>
     </div>`;
   }
 
@@ -1019,12 +1029,14 @@
         buyLabel: null,
         fill: card.querySelector('[data-action="fill"]'),
         refit: card.querySelector('[data-action="refit"]'),
+        add: card.querySelector('[data-action="stop-add"]'),
         fillLabel: null,
         hints: card.querySelector(".route-hints"),
         hintsHtml: null,
         boost: card.querySelector(".route-boost"),
       });
     }
+    for (const refs of routeRefs.values()) syncStopFee(refs.add);
     networkOrder = routes.map((route) => route.id);
     watchCards(panel);
     panel.scrollTop = fresh ? 0 : scroll;
@@ -1130,6 +1142,7 @@
       }
       const retrofit = Game.retrofitInfo(id);
       if (refs.refit) refs.refit.disabled = !retrofit.needed || !retrofit.affordable;
+      syncStopFee(refs.add);
 
       if (refs.boost && route.boostUntil && route.boostUntil <= Game.state.playtime) {
         refs.boost.remove();
@@ -1771,8 +1784,7 @@
       const info = Game.addStopInfo(route.id, select.value, Game.stopsOf(route).length);
       const note = document.querySelector(`[data-stop-note="${route.id}"]`);
       if (note) note.innerHTML = stopAddNote(info);
-      const button = document.querySelector(`[data-action="stop-add"][data-route="${route.id}"]`);
-      if (button) button.disabled = !info.ok || Game.state.cash < info.fee;
+      setStopFee(document.querySelector(`[data-action="stop-add"][data-route="${route.id}"]`), info);
     });
 
     $("#panel-network").addEventListener("click", (event) => {
