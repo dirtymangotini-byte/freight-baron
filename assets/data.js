@@ -324,6 +324,22 @@
     subsidyBonusFactor: 1.6,
     subsidyBoost: 0.35,
     subsidyBoostSeconds: 300,
+    // Network core: a route is a closed loop of up to this many stops.
+    maxStops: 5,
+    // Station ratings. A station's rating decays with time since the last call and
+    // rises with how many calls it gets inside the memory window. A stop that has
+    // never been served sits at the neutral value, so a new line is not born punished.
+    ratingMemorySeconds: 180,
+    ratingCallsTarget: 6,
+    ratingNeutral: 0.7075,
+    ratingFloor: 0.35,
+    // A load pays less the longer it took to reach its stop, measured against the
+    // slowest vehicle in the game so upgrading a fleet compounds with throughput.
+    decayWindowLegs: 4,
+    decayFloor: 0.35,
+    // One knob for pacing: the network multipliers ship at 1 so the bot-divergence
+    // gate measures the raw mechanic, then this is tuned against the balance fixture.
+    networkValueScale: 1,
   };
 
   global.FB_DATA = {

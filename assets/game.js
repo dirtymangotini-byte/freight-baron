@@ -214,11 +214,47 @@
     return techMultiplier() * prestigeMultiplier() * milestoneMultiplier();
   }
 
+  // A route is a closed loop of stops. `a`/`b` remain aliases of the first two stops
+  // for the rest of Slice 1, so the UI and the automation keep working while the
+  // simulation moves to stop lists underneath them.
+  function stopsOf(route) {
+    if (!route) return [];
+    return Array.isArray(route.stops) && route.stops.length >= 2 ? route.stops : [];
+  }
+
   function routeKm(route) {
-    const a = town(route.a);
-    const b = town(route.b);
+    const stops = stopsOf(route);
+    if (stops.length < 2) return 0;
+    const a = town(stops[0]);
+    const b = town(stops[1]);
     if (!a || !b) return 0;
     return distanceKm(a, b);
+  }
+
+  // Leg distances of the loop, cached on the route until the network changes.
+  let legCache = new WeakMap();
+
+  function legKm(route, index) {
+    const stops = stopsOf(route);
+    if (stops.length < 2) return 0;
+    let legs = legCache.get(route);
+    if (!legs) {
+      legs = [];
+      for (let i = 0; i < stops.length; i += 1) {
+        const from = town(stops[i]);
+        const to = town(stops[(i + 1) % stops.length]);
+        legs.push(from && to ? distanceKm(from, to) : 0);
+      }
+      legCache.set(route, legs);
+    }
+    return legs[index % stops.length] || 0;
+  }
+
+  function loopKm(route) {
+    const stops = stopsOf(route);
+    let total = 0;
+    for (let i = 0; i < stops.length; i += 1) total += legKm(route, i);
+    return total;
   }
 
   /* ---------------------------------------------------------- route stats */
@@ -245,6 +281,7 @@
 
   function invalidateLoaders() {
     loaderCache = null;
+    legCache = new WeakMap();
   }
 
   // How much a lane can actually fill a vehicle with, given what the producer made lately.
@@ -440,13 +477,17 @@
 
   /* --------------------------------------------------------- deliveries */
 
-  function deliver(route, vehicle, km) {
+  function deliver(route, vehicle) {
     if (!vehicle.load || !vehicle.cargo) return null;
-    const destId = vehicle.dir === 0 ? route.b : route.a;
+    const stops = stopsOf(route);
+    if (vehicle.target !== vehicle.stopIndex) return null;
+    const destId = stops[vehicle.stopIndex];
+    if (!destId) return null;
     const cargoId = vehicle.cargo;
     const units = vehicle.load;
 
-    const price = pricePerUnit(cargoId, km);
+    // A load pays for the distance it actually rode, not just the last leg.
+    const price = pricePerUnit(cargoId, Math.max(0, vehicle.hauledKm || 0));
     const share = rivalShare(destId, cargoId);
     const market =
       pressureMult(destId, cargoId) *
@@ -471,31 +512,73 @@
     addInputs(destId, cargoId, units);
     growCity(destId, units);
 
+    const company = stops[(vehicle.stopIndex - 1 + stops.length) % stops.length];
+    vehicle.load = 0;
+    vehicle.cargo = null;
+    vehicle.target = null;
+    vehicle.hauledKm = 0;
+
     return {
       cityId: destId,
       cargo: cargoId,
       units,
       amount,
-      company: town(route.a).id === destId ? town(route.b) : town(route.a),
+      company: town(company) || town(destId),
     };
   }
 
-  // Fill the vehicle at the dock. Returns true once it is full.
+  // What a vehicle standing at `index` should take: the best-paying cargo this stop
+  // makes that a later stop on the loop accepts. Cargo is never loaded for a stop it
+  // cannot be sold at, so a load can always be delivered.
+  function nextLoad(route, index) {
+    const stops = stopsOf(route);
+    const n = stops.length;
+    if (n < 2) return null;
+    const fromId = stops[index];
+    const industry = industryOf(fromId);
+    const cargos = [];
+    if (industry) cargos.push(industry.produces);
+    cargos.push("passengers");
+
+    let best = null;
+    for (const cargoId of cargos) {
+      if (availableAt(fromId, cargoId) <= 0 && supplyRateOf(fromId, cargoId) <= 0) continue;
+      for (let step = 1; step < n; step += 1) {
+        const toIndex = (index + step) % n;
+        if (!accepts(stops[toIndex], cargoId)) continue;
+        let km = 0;
+        for (let k = 0; k < step; k += 1) km += legKm(route, (index + k) % n);
+        const value = CARGO[cargoId].value * (1 + km / CONFIG.haulKm);
+        if (!best || value > best.value) best = { cargo: cargoId, toIndex, km, value };
+        break;
+      }
+    }
+    return best;
+  }
+
+  // Fill the vehicle at the dock. Returns true once it is full (or has nothing to take).
   function loadAtStation(route, vehicle) {
-    const originId = vehicle.dir === 0 ? route.a : route.b;
-    const flow = flowBetween(originId, vehicle.dir === 0 ? route.b : route.a);
+    const stops = stopsOf(route);
+    const originId = stops[vehicle.stopIndex];
     const capacity = (TIERS[vehicle.tier] || TIERS[0]).capacity;
-    if (!flow) {
+    // An empty vehicle has not carried anything yet, whatever label is still on it
+    // from a stop that had no stock: distance only accrues while a load is aboard.
+    if (!vehicle.load) vehicle.hauledKm = 0;
+    const pick = nextLoad(route, vehicle.stopIndex);
+    if (!pick) {
       vehicle.cargo = null;
+      vehicle.target = null;
       vehicle.load = 0;
       return true;
     }
-    if (vehicle.cargo !== flow.cargo) {
-      vehicle.cargo = flow.cargo;
+    if (vehicle.cargo !== pick.cargo || vehicle.target !== pick.toIndex) {
+      vehicle.cargo = pick.cargo;
+      vehicle.target = pick.toIndex;
       vehicle.load = 0;
+      vehicle.hauledKm = 0;
     }
     const room = capacity - vehicle.load;
-    if (room > 0) vehicle.load += takeCargo(originId, flow.cargo, room);
+    if (room > 0) vehicle.load += takeCargo(originId, pick.cargo, room);
     return vehicle.load >= capacity;
   }
 
@@ -504,43 +587,57 @@
   function tickVehicles(dt) {
     const fresh = [];
     for (const route of state.routes) {
-      const km = routeKm(route);
-      if (!km) continue;
+      const stops = stopsOf(route);
+      const n = stops.length;
+      if (n < 2) continue;
       for (const vehicle of route.vehicles) {
         let travel = dt;
         if (!vehicle.moving) {
-          const capacity = (TIERS[vehicle.tier] || TIERS[0]).capacity;
-          const originId = vehicle.dir === 0 ? route.a : route.b;
-          const destId = vehicle.dir === 0 ? route.b : route.a;
-          const flow = flowBetween(originId, destId);
-          const supply = flow ? Math.max(supplyRateOf(flow.from, flow.cargo), 0.05) : 0.25;
-          // A big vehicle waits longer at the dock so it can leave reasonably full.
-          const waitLimit = Math.min(CONFIG.loadCeiling, Math.max(CONFIG.loadWait, capacity / supply));
-          const waited = vehicle.wait || 0;
-          vehicle.wait = waited + dt;
-          const full = loadAtStation(route, vehicle);
-          const ready = full || vehicle.wait >= waitLimit;
-          if (!ready) continue;
+          // A vehicle that ARRIVED with cargo for a stop further round the loop passes
+          // through without loading. It is not enough to test `load > 0`: a vehicle
+          // part-way through loading at this very stop also has a load.
+          const carrying = !!vehicle.passThrough;
+          vehicle.passThrough = false;
+          if (carrying) {
+            vehicle.wait = 0;
+          } else {
+            const capacity = (TIERS[vehicle.tier] || TIERS[0]).capacity;
+            const originId = stops[vehicle.stopIndex];
+            const pick = nextLoad(route, vehicle.stopIndex);
+            const supply = pick ? Math.max(supplyRateOf(originId, pick.cargo), 0.05) : 0.25;
+            // A big vehicle waits longer at the dock so it can leave reasonably full.
+            const waitLimit = Math.min(CONFIG.loadCeiling, Math.max(CONFIG.loadWait, capacity / supply));
+            const waited = vehicle.wait || 0;
+            vehicle.wait = waited + dt;
+            const full = loadAtStation(route, vehicle);
+            const ready = full || vehicle.wait >= waitLimit;
+            if (!ready) continue;
+            travel = Math.max(0, dt - Math.max(0, waitLimit - waited));
+            vehicle.wait = 0;
+            vehicle.loadedAt = state.playtime;
+          }
           vehicle.moving = true;
           vehicle.t = 0;
-          vehicle.wait = 0;
-          travel = Math.max(0, dt - Math.max(0, waitLimit - waited));
         }
 
+        const km = legKm(route, vehicle.stopIndex);
+        if (!(km > 0)) {
+          vehicle.moving = false;
+          continue;
+        }
         const leg = legSeconds(vehicle.tier, km);
         vehicle.t += travel;
-        let guard = 0;
-        while (vehicle.t >= leg && guard < 40) {
-          vehicle.t -= leg;
-          guard += 1;
-          const arrival = deliver(route, vehicle, km);
-          if (arrival) fresh.push(arrival);
-          vehicle.dir = vehicle.dir === 0 ? 1 : 0;
-          vehicle.moving = false;
-          vehicle.wait = 0;
-          vehicle.load = 0;
-          vehicle.cargo = null;
-        }
+        if (vehicle.t < leg) continue;
+
+        // One stop per tick: a long dt costs travel but never skips a dock.
+        vehicle.t = 0;
+        vehicle.stopIndex = (vehicle.stopIndex + 1) % n;
+        vehicle.moving = false;
+        vehicle.wait = 0;
+        if (vehicle.load > 0 && vehicle.cargo) vehicle.hauledKm = (vehicle.hauledKm || 0) + km;
+        const arrival = deliver(route, vehicle);
+        if (arrival) fresh.push(arrival);
+        vehicle.passThrough = !!(vehicle.cargo && vehicle.load > 0);
       }
     }
     if (fresh.length) {
@@ -647,14 +744,31 @@
     };
   }
 
+  function newVehicle(tier) {
+    return {
+      tier,
+      stopIndex: 0,
+      t: 0,
+      cargo: null,
+      target: null,
+      load: 0,
+      hauledKm: 0,
+      loadedAt: 0,
+      moving: false,
+      wait: 0,
+      passThrough: false,
+    };
+  }
+
   function buildRoute(aId, bId) {
     const info = buildInfo(aId, bId);
     if (!info.ok) return { ok: false, message: info.reason };
     if (!info.affordable) return { ok: false, message: "Not enough cash for that line yet." };
 
-    const vehicle = { tier: info.tier, dir: 0, t: 0, cargo: null, load: 0, moving: false, wait: 0 };
+    const vehicle = newVehicle(info.tier);
     const route = {
       id: `r${state.nextRouteId}`,
+      stops: [info.a.id, info.b.id],
       a: info.a.id,
       b: info.b.id,
       openedAt: state.playtime,
@@ -720,7 +834,7 @@
     if (!info.affordable) return { ok: false, message: "Not enough cash for another vehicle." };
 
     const route = routeById(routeId);
-    const vehicle = { tier: info.tier, dir: 0, t: 0, cargo: null, load: 0, moving: false, wait: 0 };
+    const vehicle = newVehicle(info.tier);
     route.vehicles.push(vehicle);
     state.cash -= info.cost;
     state.stats.vehicles += 1;
@@ -789,7 +903,15 @@
 
   function isLinked(aId, bId) {
     return state.routes.some(
-      (route) => (route.a === aId && route.b === bId) || (route.a === bId && route.b === aId)
+      (route) => {
+        const stops = stopsOf(route);
+        for (let i = 0; i < stops.length; i += 1) {
+          const from = stops[i];
+          const to = stops[(i + 1) % stops.length];
+          if ((from === aId && to === bId) || (from === bId && to === aId)) return true;
+        }
+        return false;
+      }
     );
   }
 
@@ -1177,7 +1299,7 @@
       if (city.industry) stocks[city.id] = { output: CONFIG.startStock, rate: 0, inputs: {} };
     }
     return {
-      version: 5,
+      version: 6,
       cash: CONFIG.startingCash,
       totalEarned: 0,
       lifetimeEarned: 0,
@@ -1190,6 +1312,7 @@
       rivals: {},
       passengers: freshPassengers(),
       growth: {},
+      stations: {},
       milestones: {},
       subsidy: null,
       stats: {
@@ -1225,6 +1348,7 @@
       rivals: {},
       passengers: base.passengers,
       growth: {},
+      stations: {},
       milestones: {},
       subsidy: null,
       stats: {
@@ -1253,6 +1377,18 @@
         if (typeof value === "number" && value > 0) {
           next.growth[city.id] = clamp(value, 0, CONFIG.growthMax);
         }
+      }
+    }
+
+    if (raw.stations && typeof raw.stations === "object") {
+      for (const city of TOWNS) {
+        const stored = raw.stations[city.id];
+        if (!stored || typeof stored !== "object") continue;
+        next.stations[city.id] = {
+          last: clamp(safeNumber(stored.last, 0), 0, next.playtime),
+          score: clamp(safeNumber(stored.score, 0), 0, CONFIG.ratingCallsTarget * 4),
+          at: clamp(safeNumber(stored.at, 0), 0, next.playtime),
+        };
       }
     }
 
@@ -1327,9 +1463,17 @@
       }
 
       for (const route of raw.routes) {
-        if (!route || !TOWN_BY_ID.has(route.a) || !TOWN_BY_ID.has(route.b)) continue;
-        if (route.a === route.b) continue;
-        const key = [route.a, route.b].sort().join("|");
+        // v5 and older stored a pair as {a, b}; a stop loop is read from `stops` and
+        // falls back to that pair, so an old save loads without a migration step.
+        const rawStops = route && Array.isArray(route.stops) ? route.stops : null;
+        const stops = [];
+        for (const id of rawStops || [route && route.a, route && route.b]) {
+          if (typeof id !== "string" || !TOWN_BY_ID.has(id) || stops.includes(id)) continue;
+          stops.push(id);
+          if (stops.length >= CONFIG.maxStops) break;
+        }
+        if (stops.length < 2) continue;
+        const key = [...stops].sort().join("|");
         if (seen.has(key)) continue;
         seen.add(key);
 
@@ -1338,14 +1482,26 @@
           for (const vehicle of route.vehicles) {
             const tier = savedTierIndex(vehicle, legacy);
             if (!(tier >= 0 && tier < TIERS.length)) continue;
+            const target =
+              Number.isInteger(vehicle.target) && vehicle.target >= 0 && vehicle.target < stops.length
+                ? vehicle.target
+                : null;
             vehicles.push({
               tier: Math.floor(tier),
-              dir: vehicle.dir === 1 ? 1 : 0,
+              stopIndex: clamp(
+                Math.floor(safeNumber(vehicle.stopIndex, vehicle.dir === 1 ? 1 : 0)),
+                0,
+                stops.length - 1
+              ),
               t: safeNumber(vehicle.t, 0),
               cargo: CARGO[vehicle.cargo] ? vehicle.cargo : null,
+              target,
               load: safeNumber(vehicle.load, 0),
+              hauledKm: safeNumber(vehicle.hauledKm, 0),
+              loadedAt: safeNumber(vehicle.loadedAt, 0),
               moving: !!vehicle.moving,
               wait: safeNumber(vehicle.wait, 0),
+              passThrough: false,
             });
           }
         }
@@ -1356,8 +1512,9 @@
         usedIds.add(id);
         next.routes.push({
           id,
-          a: route.a,
-          b: route.b,
+          stops,
+          a: stops[0],
+          b: stops[1],
           openedAt: safeNumber(route.openedAt, 0),
           vehicles,
         });
@@ -1469,7 +1626,10 @@
     }
     state.routes.forEach((route) => {
       route.vehicles.forEach((vehicle) => {
-        if (vehicle.dir === undefined) vehicle.dir = 0;
+        if (vehicle.stopIndex === undefined) vehicle.stopIndex = 0;
+        if (vehicle.target === undefined) vehicle.target = null;
+        if (vehicle.hauledKm === undefined) vehicle.hauledKm = 0;
+        if (vehicle.loadedAt === undefined) vehicle.loadedAt = 0;
         if (vehicle.t === undefined) vehicle.t = 0;
       });
     });
@@ -1584,5 +1744,9 @@
     consumeArrivals,
     isLinked,
     routeKm,
+    stopsOf,
+    legKm,
+    loopKm,
+    nextLoad,
   };
 })(window);
