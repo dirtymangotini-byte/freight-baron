@@ -726,7 +726,9 @@ income freezes the fleet, and one that does not is outrun by the same `3 ×` rul
   one that cannot.
 
 **Symmetric research budget (review finding 2), 2 h and 6 h** — 2026-12-08, `783abc4` plus the change.
-Technology must now be paid out of a `researchBudget` fed by `researchShare` of income, mirroring
+Reverted the same day: the 6 h (c) failure was one clock, and **Subsidy clock audit** below shows that
+clock is not a pacing measure. The numbers stay as the measurement. Technology must now be paid out of
+a `researchBudget` fed by `researchShare` of income, mirroring
 `fleetBudget`; both budgets still pay from `state.cash`, and the old `1.15 ×` cash margin on research
 is kept (dropping it is variant A below). One detached gate per horizon.
 
@@ -741,26 +743,70 @@ is kept (dropping it is variant A below). One detached gate per horizon.
   **fails at 6 h on a single clock**: `first subsidy won` +141.9 %, i.e. the stop-search bot's first
   subsidy lands 2.42× later. Every other 6 h clock is inside 17.6 % (`20 lines` −17.6, `40 lines`
   −16.3, `fleet: Fusion Hauler` −15.4). Before the change that clock read 0.0 % — both bots won at the
-  same second — so this is the change, not noise: the sim is deterministic (no `Math.random` in
-  `assets/game.js`, and the pre-commit bot still reproduces 348 / 281 exactly).
+  same second — so this is the change, not run-to-run noise: the sim is deterministic (no
+  `Math.random` in `assets/game.js`, and the pre-commit bot still reproduces 348 / 281 exactly).
+  Whether this clock measures what (c) is for is the separate question the audit below answers.
 - **A budget-only change can do one thing: postpone a technology.** The cash margin is unchanged, so
   the budget is an extra condition and can never bring a purchase forward. It postpones them early,
   because `researchBudget` starts at 0 while cash starts at `startingCash`: `Road Haulage` 1 s → 81 s,
   then every tech 40–150 s later through 2 h (`Rail Freight` 121 → 201 s, `Air Cargo` 2011 → 2151 s).
   The cash technology no longer takes is spent on lanes instead — 35 two-city routes against 29, and
-  `20 lines` 5401 s → 4441 s. By 6 h both bots are 8 lanes ahead, which is what moves the subsidy
-  clock.
+  `20 lines` 5401 s → 4441 s. By 6 h both bots are 8 lanes ahead, which is where the subsidy clock's
+  difference comes from; **Subsidy clock audit** shows why that difference is not a pacing cost.
 - **Neither budget is exhausted, so the split is not what limits them.** Unspent at 2 h: fleet 44,613 /
   research 636,362; at 6 h: fleet 193,634 / research 9,489,314 (two-city). Research piles up because
   technology is cash-limited, not budget-limited; the budget's only live effect is the early delay.
-- **This change is on `HEAD` and the 6 h gate is red on (c).** It was applied and measured because it
-  was asked for, not because it passes: the 6 h (c) result is the decision instrument. Either revert
-  to `783abc4`'s bot (the one every other recorded gate describes) or keep the symmetric budgets and
-  re-open the 6 h (c) decision with the subsidy clock explained. No tuning was applied.
+- **This change was on `HEAD` with the 6 h gate red on (c), and it has been reverted.** The 6 h (c)
+  result was the decision instrument; **Subsidy clock audit** below shows the failing clock does not
+  measure pacing, so `tools/balance-sim.js` and `tools/route-choice.js` are back at `783abc4` and the
+  recorded gates describe that bot again. No tuning was applied. If the clock had held up, the
+  alternative was to keep the symmetric budgets and re-open the 6 h (c) decision with it explained.
 - **Variant A, rejected.** Dropping the shared `1.15 ×` cash margin at the same time (the "the split
   replaces it" reading, which was never part of finding 2) is worse at both horizons — 2 h: 29 / 40
   routes, (a) **2 / 2**, 0.327, −14.8 %; 6 h: 81 / 97, (a) **2 / 2**, 0.534, −26.1 % (`40 lines`). It
   fails (a) at both horizons and (c) at 6 h, so the margin stays.
+
+**Subsidy clock audit, 6 h** — 2026-12-08, on `d220cd8` (`networkValueScale = 1`), one detached
+instrumented run per mode: `Game.tick` wrapped so every offer, expiry and claim is timestamped. The
+question is whether `first subsidy won` (+141.9 %) belongs in (c), the ±25 % pacing band.
+
+| | two-city | stop-search |
+| --- | --- | --- |
+| offers received / expired unclaimed | 53 / 49 (92 %) | 58 / 54 (93 %) |
+| subsidies won over 6 h | 3 | 3 |
+| first win | 4,392 s `rotterdam → jakarta` | 10,702 s `new-york → sydney` |
+| `first subsidy won` clock | 4,441 s | 10,741 s (**+141.9 %**) |
+| offers that came and went before it | 13 | 32 |
+| routes opened by 6 h | 95 | 107 |
+
+- **The two bots were offered the same lines to begin with.** Their first eight offers are identical to
+  the minute (`rotterdam → istanbul` at 90 s and 419 s, `mumbai → hong-kong` at 748 s, …), because
+  `makeSubsidy()` draws from each bot's own best eight openings and the networks agree until they
+  diverge. Both bots let the first thirteen offers expire. The stop-search bot then missed
+  `rotterdam → jakarta`, which is the one the two-city bot happened to open 25 s into its window, and
+  its first claim only came 6,310 s later.
+- **Neither bot looks for subsidies.** There is no subsidy-seeking branch in `act()`; a win is the
+  first coincidence between a re-rolled pair and a line the bot opens anyway inside the 240 s window.
+  That is why nine in ten offers expire in both runs: the clock is not measuring an attempt.
+- **It times one geometric wait, not a decision.** A first win is the first success of a Bernoulli
+  sequence whose per-offer probability is roughly 1/14 against 1/33, so a 2.4× ratio in the two
+  timestamps needs no change in how long anything takes — and both bots do win the same three
+  subsidies over the run, the last of them 1,890 s apart (and won first by the stop-search bot,
+  14,522 s against 16,412 s).
+- **Its sign contradicts the change.** The bot that opens more routes and reaches `20 lines` and
+  `40 lines` earlier is the one whose first subsidy lands later, so the clock cannot be read as build
+  speed. Early tech is 40–150 s later under the symmetric budget, and that is already what every
+  other 6 h clock shows, between −17.6 % and 0.0 %.
+- **It is not stable under one policy.** The same clock reads: absent at 2 h (`gate-I`: the
+  stop-search bot wins none, so `route-choice.js` drops the pair and (c) never sees it), 0.0 % at 6 h
+  on `783abc4`, +141.9 % at 6 h on `d220cd8`, 0.0 % at 6 h for variant A. A ±25 % band around three
+  events in six hours flips on one 210 s re-roll.
+- **Its absolute value moves too.** The reference (c) names, `tests/fixtures/balance-baseline.json`,
+  has `first subsidy won` at 421 s; today's unmodified bot wins its first at 4,441 s, 10.5× later,
+  and no gate flagged it, because the gate compares the two modes rather than the fixture.
+- **Verdict: not a fair part of (c), so finding 2 is reverted.** The subsidy clock stays in the JSON
+  as a diagnostic — `subsidies` won is the robust half of it — but the chosen bot is `783abc4`'s,
+  whose 6 h gate is the recorded 87 / 104 · 3 / 3 · 0.492 · −22.1 %.
 
 **Split sensitivity, 2 h** — 2026-12-08, `networkValueScale = 1`, one detached command per share:
 `node tools/route-choice.js --hours=2 --json --research-share=0.35` (and `0.65`). The gate command
@@ -862,16 +908,28 @@ with `researchShare = 0`. Finding 1 was re-measured the same day and corrected; 
    would make runs 1 and 2 checkable from the artefact instead of by re-reading the code.
    **Fixed 2026-12-08:** `report()` carries `fleetBudget` (rounded like `cashAt`), and both gate modes
    carry it per mode, since the two bots spend different budgets.
-   **Applied 2026-12-08:** technology draws on a `researchBudget` fed by `researchShare`, mirroring the
-   fleet side, with the `1.15 ×` cash margin kept. Measured in **Symmetric research budget**: 2 h stays
-   green (3 / 3, 0.362, −17.6 %), 6 h fails (c) at +141.9 % on `first subsidy won`.
+   **Applied, then reverted, 2026-12-08:** technology drew on a `researchBudget` fed by `researchShare`,
+   mirroring the fleet side, with the `1.15 ×` cash margin kept. Measured in **Symmetric research
+   budget**: 2 h stayed green (3 / 3, 0.362, −17.6 %), 6 h failed (c) at +141.9 % on `first subsidy
+   won`. **Subsidy clock audit** shows that clock times a lottery draw rather than a decision, so the
+   revert stands and finding 2 is closed as rejected — not because the split is wrong in principle,
+   but because the only evidence against it was noise.
 
 The review itself changed no behaviour. Findings 3–5 were applied on 2026-12-08 (see the
-**Fixed** notes); finding 2 (a symmetric tech budget) is still open and would change the bot, so it
-waits for a slice of its own; finding 1 was corrected by measurement in **Margin attribution**.
+**Fixed** notes); finding 2 (a symmetric tech budget) was tried and reverted the same day, so no bot
+behaviour from the review remains; finding 1 was corrected by measurement in **Margin attribution**.
 
 ## Verification log
 
+- **Subsidy clock audit and the finding-2 revert** 2026-12-08 — verdict that `first subsidy won` is not a
+  fair part of (c) (see **Subsidy clock audit**): on `d220cd8` at 6 h the two bots win the same three
+  subsidies (first at 4,392 s and 10,702 s) while 92–93 % of offers expire, they were offered identical
+  lines until their networks diverged, and the bot that builds faster is the one that wins later. The
+  clock also reads absent / 0.0 % / +141.9 % / 0.0 % across four runs of two policies. `tools/balance-sim.js`
+  and `tools/route-choice.js` are therefore back at `783abc4` (`git diff 783abc4 -- tools/` is empty) and
+  `researchBudget` leaves the reports with the bot. 2 h gate re-run: 29 / 41 routes, (a) 3 / 3,
+  (b) 0.373, (c) −18.9 % (`20 lines`) — the recorded numbers; 6 h is the 87 / 104 · 3 / 3 · 0.492 ·
+  −22.1 % already recorded on `783abc4` in **6 h gate re-run**, so it was not run again. 46 tests pass.
 - **Symmetric research budget, 2 h and 6 h** 2026-12-08 — `tools/balance-sim.js` gives research its own
   `researchBudget` out of `researchShare`, reports it beside `fleetBudget`, and keeps the `1.15 ×` cash
   margin; the legacy switches still buy technology from cash so their 348 / 281 reproduction holds

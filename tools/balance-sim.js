@@ -83,7 +83,6 @@ function runSim(options = {}) {
     legacyMargins,
     legacyReserve,
     fleetBudget: state.cash,
-    researchBudget: 0,
     Game,
     state,
     milestones: new Map(),
@@ -129,7 +128,6 @@ function runSim(options = {}) {
   // still built. A threshold on top of the bank (the old reserve) cannot do this: a
   // reserve that grows with income freezes the fleet, and one that does not is outrun.
   let fleetBudget = state.cash;
-  let researchBudget = 0;
   // lifetimeEarned, not totalEarned: prestige resets totalEarned to 0, which would freeze the
   // budget until the new run passed the old high-water mark. Every income path credits both.
   let earnedAtAct = state.lifetimeEarned;
@@ -138,24 +136,6 @@ function runSim(options = {}) {
     const earned = Math.max(0, state.lifetimeEarned - earnedAtAct);
     earnedAtAct = state.lifetimeEarned;
     fleetBudget += earned * (1 - researchShare);
-    researchBudget += earned * researchShare;
-  }
-
-  // Technology draws on its own share of income, the same way fleet draws on its half, so
-  // researchShare is what each side actually gets. The old `1.15 ×` cash margin is kept: it is a
-  // pacing rule of its own, and dropping it was measured separately (see the doc) rather than
-  // ridden along with the budget. Starting cash seeds fleet only, since no technology is affordable
-  // before the first income.
-  function canResearch(cost) {
-    return cost > 0 ? researchBudget > cost * 1.15 && state.cash > cost * 1.15 : false;
-  }
-
-  // The legacy switches reproduce the pre-695e0af bot, which paid for technology out of the same
-  // cash as everything else, so they keep that rule rather than the split.
-  const splitTech = !(legacyMargins || legacyReserve);
-
-  function canBuyTech(tech) {
-    return splitTech ? canResearch(tech.cost) : state.cash > tech.cost * 1.15;
   }
 
   // Before 695e0af the bot would not spend until cash cleared a multiple of the price: a
@@ -238,9 +218,8 @@ function runSim(options = {}) {
 
     for (const tech of Game.TECHS) {
       const info = Game.techInfo(tech.id);
-      if (info.ok && !info.owned && !info.lockedBy && canBuyTech(tech)) {
+      if (info.ok && !info.owned && !info.lockedBy && state.cash > tech.cost * 1.15) {
         Game.buyTech(tech.id);
-        if (splitTech) researchBudget -= tech.cost;
         record(`tech: ${tech.name}`);
         break;
       }
@@ -324,7 +303,6 @@ function runSim(options = {}) {
     legacyMargins,
     legacyReserve,
     fleetBudget,
-    researchBudget,
     Game,
     state,
     milestones,
@@ -346,7 +324,6 @@ function report(result) {
     legacyMargins: result.legacyMargins,
     legacyReserve: result.legacyReserve,
     fleetBudget: Math.round(result.fleetBudget * 100) / 100,
-    researchBudget: Math.round(result.researchBudget * 100) / 100,
     ok: result.ok && Number.isFinite(result.state.cash) && Number.isFinite(result.state.lifetimeEarned),
     milestone: Object.fromEntries(result.milestones),
     cashAt,
@@ -373,7 +350,6 @@ function printHuman(result) {
   console.log(
     `Freight Baron balance sim — ${hours} simulated hours, ${Game.TOWNS.length} cities, ` +
       `${Math.round((1 - result.researchShare) * 100)} % of income to fleet` +
-      `${result.legacyMargins || result.legacyReserve ? ", legacy cash-for-tech" : ""}` +
       `${result.legacyMargins ? ", legacy 1.5×/3×/4× margins" : ""}` +
       `${result.legacyReserve ? ", legacy research reserve" : ""}\n`
   );

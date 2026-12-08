@@ -98,7 +98,6 @@ for (const [id, at] of twoCity.milestones) {
 
 // Left unspent when the run ends: near zero means the fleet budget was the binding constraint.
 const budget = (result) => Math.round(result.fleetBudget * 100) / 100;
-const research = (result) => Math.round(result.researchBudget * 100) / 100;
 
 const scale = search.Game.CONFIG.networkValueScale;
 const report = {
@@ -109,18 +108,8 @@ const report = {
   legacyReserve: search.legacyReserve,
   supported,
   modes: {
-    twoCity: {
-      opened: paired.length,
-      fleetBudget: budget(twoCity),
-      researchBudget: research(twoCity),
-      first12: first(paired),
-    },
-    stopSearch: {
-      opened: composed.length,
-      fleetBudget: budget(search),
-      researchBudget: research(search),
-      first12: first(composed),
-    },
+    twoCity: { opened: paired.length, fleetBudget: budget(twoCity), first12: first(paired) },
+    stopSearch: { opened: composed.length, fleetBudget: budget(search), first12: first(composed) },
   },
   divergence: { multiStop, reordered, jaccard: Math.round(overlap * 1000) / 1000 },
   clocks: { maxAbsPct: Math.round(maxAbs * 10) / 10, deltas: clockDeltas },
