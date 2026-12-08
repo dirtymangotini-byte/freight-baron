@@ -43,8 +43,8 @@ test("buildRoute writes a two-stop loop and keeps the a/b aliases", () => {
 
   const route = sim.state.routes[0];
   assert.equal(route.stops.join(","), "rotterdam,chicago");
-  assert.equal(route.a, route.stops[0]);
-  assert.equal(route.b, route.stops[1]);
+  assert.equal(route.a, undefined, "the pair aliases are gone");
+  assert.equal(route.b, undefined);
   assert.equal(route.vehicles[0].stopIndex, 0);
   assert.equal(route.vehicles[0].hauledKm, 0);
 });
@@ -74,8 +74,8 @@ test("a v5 save with {a,b} routes loads as a stop loop", () => {
 
   const route = sim.state.routes[0];
   assert.equal(route.stops.join(","), "rotterdam,chicago");
-  assert.equal(route.a, "rotterdam");
-  assert.equal(route.b, "chicago");
+  assert.equal(route.stops[0], "rotterdam");
+  assert.equal(route.stops[1], "chicago");
 
   const vehicle = route.vehicles[0];
   assert.equal(vehicle.stopIndex, 1, "dir 1 means it was heading to the second stop");
@@ -104,8 +104,8 @@ test("sanitize drops unknown stops, duplicates and anything past maxStops", () =
   const route = sim.state.routes[0];
   assert.equal(route.stops.join(","), "rotterdam,chicago,moscow,tokyo,lagos");
   assert.equal(route.vehicles[0].stopIndex, 0);
-  assert.equal(route.a, "rotterdam");
-  assert.equal(route.b, "chicago");
+  assert.equal(route.stops[0], "rotterdam");
+  assert.equal(route.stops[1], "chicago");
 });
 
 test("legKm and loopKm measure the closed loop", () => {

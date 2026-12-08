@@ -184,7 +184,7 @@
   }
 
   function townLinks(townId) {
-    return Game.state.routes.filter((route) => route.a === townId || route.b === townId).length;
+    return Game.state.routes.filter((route) => Game.stopsOf(route).includes(townId)).length;
   }
 
   function renderWorld() {
@@ -351,29 +351,36 @@
 
     let markup = "";
     for (const route of Game.state.routes) {
-      const a = Game.town(route.a);
-      const b = Game.town(route.b);
-      if (!a || !b) continue;
-
-      const { d, length } = curvePath(a, b);
+      const stops = Game.stopsOf(route);
+      if (stops.length < 2) continue;
       const tierIndex = route.vehicles.reduce((best, v) => Math.max(best, v.tier), 0);
       const tier = TIERS[tierIndex] || TIERS[0];
-      const dur = Math.min(9, Math.max(2.2, length / 150));
 
-      markup += `<path class="route-casing" d="${d}"></path>`;
-      markup += `<path class="route-line" d="${d}" stroke="${tier.color}"></path>`;
+      // A loop is drawn leg by leg, so every stop appears and the last leg closes it.
+      const legs = stops.length === 2 ? [[0, 1]] : stops.map((_, index) => [index, (index + 1) % stops.length]);
+      legs.forEach(([from, to], legIndex) => {
+        const a = Game.town(stops[from]);
+        const b = Game.town(stops[to]);
+        if (!a || !b) return;
 
-      const markers = Math.min(3, route.vehicles.length);
-      if (markers) {
-        markup += '<g class="route-vehicles">';
-        for (let i = 0; i < markers; i += 1) {
-          const begin = -(dur / markers) * i;
-          markup += `<circle r="3.2" fill="${tier.color}" opacity="0.95">
-            <animateMotion dur="${dur}s" begin="${begin}s" repeatCount="indefinite" path="${d}"></animateMotion>
-          </circle>`;
+        const { d, length } = curvePath(a, b);
+        const dur = Math.min(9, Math.max(2.2, length / 150));
+
+        markup += `<path class="route-casing" d="${d}"></path>`;
+        markup += `<path class="route-line" d="${d}" stroke="${tier.color}"></path>`;
+
+        const markers = legIndex === 0 ? Math.min(3, route.vehicles.length) : 0;
+        if (markers) {
+          markup += '<g class="route-vehicles">';
+          for (let i = 0; i < markers; i += 1) {
+            const begin = -(dur / markers) * i;
+            markup += `<circle r="3.2" fill="${tier.color}" opacity="0.95">
+              <animateMotion dur="${dur}s" begin="${begin}s" repeatCount="indefinite" path="${d}"></animateMotion>
+            </circle>`;
+          }
+          markup += "</g>";
         }
-        markup += "</g>";
-      }
+      });
     }
 
     routesLayer.innerHTML = markup;
@@ -600,6 +607,7 @@
       return;
     }
 
+    const suggestion = Game.stopSuggestion(fromId, toId);
     const tier = TIERS[info.tier];
     const outValue = info.outEst ? info.outEst.perRun : 0;
     const backValue = info.backEst ? info.backEst.perRun : 0;
@@ -617,7 +625,14 @@
           <div class="row"><span>Round trip</span><strong>${duration(roundTrip)}</strong></div>
           ${flowRow("Outbound", info.out, info.outEst, "→")}
           ${flowRow("Return", info.back, info.backEst, "←")}
+          ${legRateRow(info.out, outValue, roundTrip, "→")}
+          ${legRateRow(info.back, backValue, roundTrip, "←")}
           <div class="row"><span>Per round trip</span><strong>${money(outValue + backValue)}</strong></div>
+          ${suggestion
+            ? `<div class="row"><span>Then add a stop</span><strong>${suggestion.city.name} · ${perSecond(
+                suggestion.rate
+              )} (+${Math.round(suggestion.gain * 100)}%)</strong></div>`
+            : ""}
           <div class="row"><span>Line survey</span><strong>${money(info.lineCost)}</strong></div>
           <div class="row"><span>First ${tier.name}</span><strong>${money(info.firstVehicle)}</strong></div>
           <div class="row"><span>Total</span><strong>${money(info.total)}</strong></div>
@@ -662,12 +677,22 @@
       return;
     }
 
-    const perRun = (info.outEst ? info.outEst.perRun : 0) + (info.backEst ? info.backEst.perRun : 0);
+    const outValue = info.outEst ? info.outEst.perRun : 0;
+    const backValue = info.backEst ? info.backEst.perRun : 0;
+    const perRun = outValue + backValue;
+    const suggestion = Game.stopSuggestion(fromId, toId);
     host.innerHTML = `<div class="rows">
         <div class="row"><span>Distance</span><strong>${formatKm(info.km)} km</strong></div>
         ${flowRow("Outbound", info.out, info.outEst, "→")}
         ${flowRow("Return", info.back, info.backEst, "←")}
+        ${legRateRow(info.out, outValue, info.cycle, "→")}
+        ${legRateRow(info.back, backValue, info.cycle, "←")}
         <div class="row"><span>Per round trip</span><strong>${money(perRun)}</strong></div>
+        ${suggestion
+          ? `<div class="row"><span>Then add a stop</span><strong>${suggestion.city.name} · ${perSecond(
+              suggestion.rate
+            )} (+${Math.round(suggestion.gain * 100)}%)</strong></div>`
+          : ""}
         <div class="row"><span>Total cost</span><strong>${money(info.total)}</strong></div>
       </div>`;
 
@@ -746,6 +771,14 @@
     </div>`;
   }
 
+  // Each leg's own steady rate: one vehicle earns this going one way, that going back.
+  function legRateRow(flow, value, cycle, arrow) {
+    const rate = cycle > 0 ? value / cycle : 0;
+    const cargo = flow ? `${cargoIcon(flow.cargo)} ${cargoName(flow.cargo)}` : "no cargo";
+    const note = flow ? ` · ${ratingWord(flow.to)}` : "";
+    return `<div class="row"><span>${arrow} ${cargo}${note}</span><strong>${perSecond(rate)}</strong></div>`;
+  }
+
   // The label is the plan: Game.fillInfo prices it, fillRoute buys exactly it.
   function fillLabel(fill) {
     return fill.count > 1 ? `Fill ×${fill.count}` : "Fill";
@@ -792,8 +825,9 @@
       const rating = Game.stationRating(cityId, Game.state.playtime).toFixed(2);
       return `<li class="stop-row" data-testid="stop-row">
         <span class="stop-index">${index + 1}</span>
-        <span class="stop-name">${station.name}<em>${cargo} · ${perSecond(leg ? leg.rate : 0)}</em></span>
-        <span class="stop-rating" title="Station rating ${rating}">${ratingWord(cityId)}</span>
+        <span class="stop-name">${station.name}<em title="Station rating ${rating}">${cargo} · ${perSecond(
+          leg ? leg.rate : 0
+        )} · ${ratingWord(cityId)}</em></span>
         <span class="stop-actions">
           <button class="btn btn-small stop-btn" type="button" data-action="stop-up" data-route="${route.id}"
             data-index="${index}" aria-label="Move ${station.name} earlier" ${index === 0 ? "disabled" : ""}>↑</button>
@@ -826,8 +860,10 @@
   function routeCard(route) {
     const info = Game.routeInfo(route);
     if (!info) return "";
-    const a = Game.town(route.a);
-    const b = Game.town(route.b);
+    const stops = Game.stopsOf(route);
+    const loop = stops.length > 2;
+    const a = Game.town(stops[0]);
+    const b = Game.town(stops[1]);
     const buy = Game.buyInfo(route.id);
     const fill = Game.fillInfo(route.id);
     const retrofit = Game.retrofitInfo(route.id);
@@ -856,15 +892,17 @@
       <header>
         <div class="route-names">
           <span class="route-town">${a.name}</span>
-          <span class="route-arrow">${Game.stopsOf(route).length > 2 ? "⟳" : "↔"}</span>
-          <span class="route-town">${b.name}</span>
+          <span class="route-arrow">${loop ? "⟳" : "↔"}</span>
+          <span class="route-town">${loop ? `${stops.length} stops` : b.name}</span>
         </div>
         <div class="route-rate"><span data-rate>${perSecond(info.rate)}</span></div>
       </header>
-      <div class="cargo-list">
+      ${loop
+        ? ""
+        : `<div class="cargo-list">
         ${cargoLine(info.out, "→")}
         ${cargoLine(info.back, "←")}
-      </div>
+      </div>`}
       ${boostLeft > 0 ? `<div class="route-boost" data-boost>🏛️ Subsidised · +${Math.round(
         CONFIG.subsidyBoost * 100
       )}% for another ${duration(boostLeft)}</div>` : ""}
@@ -1422,7 +1460,9 @@
     }
     haptic(12);
     toast(
-      `${bought} vehicle${bought === 1 ? "" : "s"} added · ${Game.town(route.a).name} ↔ ${Game.town(route.b).name}`,
+      `${bought} vehicle${bought === 1 ? "" : "s"} added · ${Game.town(route.stops[0]).name} ↔ ${
+        Game.town(route.stops[1]).name
+      }`,
       "good"
     );
     if (activeTab === "network") renderNetwork();
@@ -1447,7 +1487,7 @@
     const info = Game.closeInfo(routeId);
     openModal({
       kicker: "Close line",
-      title: `${Game.town(route.a).name} ↔ ${Game.town(route.b).name}`,
+      title: `${Game.town(route.stops[0]).name} ↔ ${Game.town(route.stops[1]).name}`,
       body: `<p>Scrapping this line sells its ${info.count} vehicle${info.count === 1 ? "" : "s"} for
         <strong>${money(info.refund)}</strong>. The cargo it carried stays where it is.</p>`,
       actions: [

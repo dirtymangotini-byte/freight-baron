@@ -920,8 +920,6 @@
     const probe = {
       id: route.id,
       stops,
-      a: stops[0],
-      b: stops[1],
       vehicles: route.vehicles,
       boostUntil: route.boostUntil,
       openedAt: route.openedAt,
@@ -991,8 +989,29 @@
       }
     }
     route.stops = nextStops.slice();
-    route.a = route.stops[0];
-    route.b = route.stops[1];
+  }
+
+  // The best third city for a pair, priced by the same routePlan the card uses.
+  function stopSuggestion(fromId, toId) {
+    if (!TOWN_BY_ID.has(fromId) || !TOWN_BY_ID.has(toId) || fromId === toId) return null;
+    const base = buildInfo(fromId, toId);
+    if (!base.ok) return null;
+
+    const tierIndex = base.tier;
+    const probe = (stops) => routePlan({ id: "probe", stops, vehicles: [] }, tierIndex);
+    const basePlan = probe([fromId, toId]);
+    if (!basePlan || !(basePlan.rate > 0)) return null;
+
+    let best = null;
+    for (const city of TOWNS) {
+      if (city.id === fromId || city.id === toId) continue;
+      const plan = probe([fromId, toId, city.id]);
+      if (!plan || !(plan.rate > 0)) continue;
+      const gain = (plan.rate - basePlan.rate) / basePlan.rate;
+      if (!best || gain > best.gain) best = { city, rate: plan.rate, gain };
+    }
+    // Only a stop that pays: the modal promises a gain, so it must never show a loss.
+    return best && best.gain > 0 ? best : null;
   }
 
   function addStop(routeId, cityId, position) {
@@ -1056,8 +1075,6 @@
     const route = {
       id: `r${state.nextRouteId}`,
       stops: [info.a.id, info.b.id],
-      a: info.a.id,
-      b: info.b.id,
       openedAt: state.playtime,
       vehicles: [vehicle],
     };
@@ -1129,7 +1146,7 @@
 
     return {
       ok: true,
-      message: `${TIERS[info.tier].name} added to ${town(route.a).name} ↔ ${town(route.b).name}.`,
+      message: `${TIERS[info.tier].name} added to ${town(route.stops[0]).name} ↔ ${town(route.stops[1]).name}.`,
     };
   }
 
@@ -1184,7 +1201,7 @@
     invalidateLoaders();
     return {
       ok: true,
-      message: `${town(route.a).name} ↔ ${town(route.b).name} closed · ${info.refund} recovered.`,
+      message: `${town(route.stops[0]).name} ↔ ${town(route.stops[1]).name} closed · ${info.refund} recovered.`,
     };
   }
 
@@ -1309,9 +1326,10 @@
   function claimSubsidy(route) {
     const offer = state.subsidy;
     if (!offer || !route) return null;
+    // A subsidy names a pair; a loop claims it by calling there first.
     const matches =
-      (offer.from === route.a && offer.to === route.b) ||
-      (offer.from === route.b && offer.to === route.a);
+      (offer.from === route.stops[0] && offer.to === route.stops[1]) ||
+      (offer.from === route.stops[1] && offer.to === route.stops[0]);
     if (!matches) return null;
 
     state.cash += offer.bonus;
@@ -1752,9 +1770,10 @@
       for (const route of raw.routes) {
         // v5 and older stored a pair as {a, b}; a stop loop is read from `stops` and
         // falls back to that pair, so an old save loads without a migration step.
-        const rawStops = route && Array.isArray(route.stops) ? route.stops : null;
+        const legacy = route || {};
+        const rawStops = Array.isArray(legacy.stops) ? legacy.stops : [legacy.a, legacy.b];
         const stops = [];
-        for (const id of rawStops || [route && route.a, route && route.b]) {
+        for (const id of rawStops) {
           if (typeof id !== "string" || !TOWN_BY_ID.has(id) || stops.includes(id)) continue;
           stops.push(id);
           if (stops.length >= CONFIG.maxStops) break;
@@ -1802,8 +1821,6 @@
         next.routes.push({
           id,
           stops,
-          a: stops[0],
-          b: stops[1],
           openedAt: safeNumber(route.openedAt, 0),
           vehicles,
         });
@@ -2043,6 +2060,7 @@
     stationFactor,
     recordCall,
     addStopInfo,
+    stopSuggestion,
     addStop,
     removeStop,
     moveStop,

@@ -35,8 +35,8 @@ test("addStop charges the fee and inserts the city", () => {
 
   assert.equal(result.ok, true, result.message);
   assert.equal(route.stops.join(">"), "rotterdam>istanbul>moscow");
-  assert.equal(route.a, "rotterdam");
-  assert.equal(route.b, "istanbul");
+  assert.equal(route.stops[0], "rotterdam");
+  assert.equal(route.stops[1], "istanbul");
   assert.ok(Math.abs(sim.state.cash - (before - info.fee)) < 1e-9);
 });
 
@@ -136,8 +136,21 @@ test("moveStop reorders the loop and keeps vehicles on their own cities", () => 
   assert.equal(route.stops.join(">"), "cairo>rotterdam>nairobi");
   assert.equal(route.stops[vehicle.stopIndex], "nairobi", "the vehicle waits where it was");
   assert.equal(route.stops[vehicle.target], "cairo", "and still heads for the city it chose");
-  assert.equal(route.a, "cairo");
-  assert.equal(route.b, "rotterdam");
+  assert.equal(route.stops[0], "cairo");
+  assert.equal(route.stops[1], "rotterdam");
+});
+
+test("the build modal's stop suggestion names a city the line does not already call at", () => {
+  const sim = loadGame();
+  const suggestion = sim.Game.stopSuggestion("chicago", "rotterdam");
+  assert.ok(suggestion, "a pair with cargo should have a third-stop candidate");
+  assert.ok(!["chicago", "rotterdam"].includes(suggestion.city.id));
+  assert.ok(suggestion.rate > 0);
+  assert.ok(Number.isFinite(suggestion.gain));
+
+  const route = makeRoute(sim, ["chicago", "rotterdam"]);
+  assert.equal(sim.Game.stopSuggestion("chicago", "chicago"), null, "a city cannot loop on itself");
+  assert.ok(sim.Game.routeById(route.id), "pricing a suggestion builds nothing");
 });
 
 test("every leg in a plan belongs to its own pair of stops", () => {

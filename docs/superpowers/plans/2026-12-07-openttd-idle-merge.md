@@ -468,7 +468,18 @@ Files: `assets/ui.js`, `assets/game.js`, `tests/routing.test.js`
 
 ### Task 2.4 — build-modal projection
 
-**Status:** not started.
+**Status:** done. The picker and the build modal show each leg's own steady rate (`£/s`, from
+`perRun / cycle`, with the station phrase beside it) and one suggestion row: the best third city and
+what it adds. `Game.stopSuggestion(fromId, toId)` prices every candidate with `routePlan` on a probe
+route and returns nothing when no city helps — the first version returned the least-bad candidate,
+which the modal then rendered as `+-29%`. Caveat for the play session: the gain compares one
+vehicle's `£/s`, and a third stop adds a revenue leg to the same cycle, so a suggestion can read
++100% while ignoring the survey fee.
+
+**Aliases deleted.** `route.a` / `route.b` are gone from the model, the save, the map and the cards;
+`code_search` now finds them only in the two assertions that check for their absence. The map draws
+a loop leg by leg so all five stops appear. `importSave` still reads a v5 save's `a`/`b` fields under
+an explicit `legacy` name, which is the whole point of the fallback.
 
 Files: `assets/ui.js`
 
@@ -569,6 +580,12 @@ No tuning was applied; this is the number the play session has to justify.
   `addStopInfo` is pure, `addStop` charges once, `removeStop` remaps vehicle targets and drops a load
   whose destination is gone. Two bugs found: a departure at playtime 0 was treated as an unknown
   time and handed the decay floor, and a test's `__proto__` literal set a prototype instead of a key.
+- **Task 2.4** 2026-12-07 — 45 tests pass. Browser check on a five-stop Chicago→Rotterdam→Mumbai→
+  Los Angeles→Seoul loop: rows fitted at 1280×900 and 360 px with no document, card or row overflow,
+  every control 44 px. Two defects found and fixed by looking: rows ellipsized their cargo line to
+  `Steel → Mum…` at both widths (now they wrap, and the rating moved into the same line so the name
+  column has room), and a loop card still printed `No cargo this way` twice from the pair-only lane
+  list (now the stop rows are the cargo list for a loop, and the header reads `⟳ 5 stops`).
 - **Slice 2, Tasks 2.1–2.3** 2026-12-07 — 44 tests pass. `loadersFrom` now counts loaders stop by
   stop, so a loop splits its producer's supply the way a paired lane does; the 2 h gate moved from
   0.731 to 0.789 overlap and still passes. `routePlan` gained a per-leg `rate` (a haul's revenue split
