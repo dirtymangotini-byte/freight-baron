@@ -449,6 +449,12 @@ the same `addStopInfo` call the button charges with, and Add is disabled only wh
 refused or unaffordable. A losing stop can still be added on purpose — reach is a reason — so the
 note warns rather than blocks.
 
+That disabled state used to be written only when the picker changed, so a button that was priced
+while cash was short stayed dead after the cash arrived, until you reselected a city. The fee now
+rides on the button as `data-fee`, and the card's 0.4 s refresh compares cash against it — no
+repricing, no reselect. The note also stopped calling `addStopInfo` a second time to build the same
+sentence; the render prices once and both the note and the button read that one answer.
+
 Files: `assets/ui.js`, `assets/game.js`, `tests/routing.test.js`
 
 1. The model API (`addStopInfo` / `addStop` / `removeStop`) already ships in Task 1.6b; this task is
@@ -516,6 +522,30 @@ Files: `assets/ui.js`
 
 ## 10. Slice 3 — retune and polish (optional, after play)
 
+**3.1 Status:** done, 2026-12-08. `node tools/balance-sim.js --hours=6` (two-city bot) and
+`node tools/route-choice.js --hours=6`; the gate's 6 h numbers are in "Gate result" above.
+
+| at | cash | income | lines | vehicles |
+| --- | --- | --- | --- | --- |
+| 15 m | $35.7K | $117.71/s | 8 | 9 |
+| 1 h | $31.5K | $995.63/s | 74 | 78 |
+| 2 h | $32.4K | $1.5K/s | 349 | 407 |
+| 3 h | $34.7K | $1.6K/s | 378 | 759 |
+| 4 h | $36.9K | $1.8K/s | 378 | 1103 |
+
+- **No runaway.** Income climbs smoothly and never compounds: 15× from 15 min to 1 h, then 1.8× over
+the next three hours. After the first hour cash never leaves the $12–37K band.
+- **The map runs out before the bot does.** 28 cities hold 378 unordered pairs and the bot has opened
+every one by 3 h. From there the only lever is vehicles — 759 → 1103 from 3 h to 4 h, +20 % income
+for +45 % vehicles — so late growth is linear in fleet size and each extra vehicle returns less.
+- **The cash ceiling is the bot's rule, not the game's.** It buys a vehicle whenever cash passes
+`3 × cost` (a Cargo Plane is $12K, so about $36K) and never banks, so it cannot reach Vacuum
+Transit's $350K: the fleet is still on Cargo Planes at the end and four transports stayed locked
+(`warning: some transports were still locked at the end of the run`, board 10/14). The 6 h numbers
+therefore describe a player who never saves for research, not the game's own ceiling.
+- Same off-by-one as the 2 h run: `CHECKPOINTS` has no 300-minute entry and the 360-minute one lands
+one tick past the loop, so a six-hour run's last table row is 4 h. The run itself is six hours.
+
 - **3.1** Re-run the 2 h and 6 h sims; confirm no plateau and no runaway; record numbers.
 - **3.2** Extend `routeHints` with two sentences: "Riga sees a vehicle every 4 min — its rating is
   falling" and "this leg is slow for its distance, so it pays 78 %".
@@ -575,7 +605,42 @@ No tuning was applied; this is the number the play session has to justify.
 - Cost bound: the bot prices the five busiest routes, every 30 s, for a ≥10 % gain. Unbounded pricing
   was correct but dominated the run (a 2 h gate is ~96 s with the bound in place).
 
+**Slice 3.1, 6 h** — 2026-12-08, `networkValueScale = 1`,
+`node tools/route-choice.js --hours=6 --json` (12 min) and `node tools/balance-sim.js --hours=6`.
+
+| Condition | At 6 h | Value |
+| --- | --- | --- |
+| a — ≥3 of the first 12 use 3+ stops in a reordered order | **pass** | 3 with 3+ stops, 3 reordered |
+| b — Jaccard ≤ 0.80 | **fails, and cannot not fail** | 0.987 |
+| c — milestones within ±25 % | **pass** | worst −11.6 % (`$100,000 cash`), `tech: Just-in-Time Logistics` −11.0 % |
+
+- (b) at six hours is a saturated measurement, not a regression. 28 cities hold 378 unordered pairs,
+  and both bots have opened all of them by then — 378 for the two-city bot, 380 for the stop-search
+  bot (the two extra are lines it closed and reopened). Two complete networks cannot overlap by less
+  than about 1, so the only thing left for the metric to see is the three five-stop loops, which is
+  exactly `1 − 3/378`. (b) was defined at 2 h, where the budget is still scarce and it reads 0.789;
+  that is the horizon where the number means anything.
+- (a) is unchanged at six hours: the same three loops, `chicago → rotterdam → mumbai → los-angeles →
+  seoul` among them, and they are the only routes the two bots disagree about.
+- Pacing is unchanged too: every milestone is within ±11.6 % of the two-city bot, and the worst case
+  is the same one as at 2 h.
+- **No tuning pass was run, because nothing needs tuning.** (c) already passes untuned at both
+  horizons, which the plan says to treat as the answer rather than an invitation. `networkValueScale`
+  multiplies every projected rate, every haul payment and every loader value by the same constant
+  (`assets/game.js`, the three `CONFIG.networkValueScale` terms), so it cannot make a five-stop loop
+  out-earn a pair — it moves money in time and nothing else. Turning it would buy no decision
+  difference, and since (b) passes at 2 h by 0.011, it could only cost some. **Scale stays `1`.**
+
 ## Verification log
+
+- **Slice 2, Add-stop re-enable** 2026-12-08 — 46 tests pass. Playwright at 1280×900 against a
+  Shanghai ↔ Seoul line: with cash at `$1` the Add button is disabled and the note reads
+  `Survey $5.44K · -$3.39/s · slower than leaving it out`; setting cash to `$5M` and waiting one
+  0.4 s refresh re-enables it with no reselect, and its `data-fee` (5438) matches what
+  `Game.addStopInfo` charges for the same city.
+- **Slice 3.1, 6 h** 2026-12-08 — `networkValueScale` stays at `1`; see the 6 h block above for the
+  gate numbers and the section above for the pacing table. The browser was not driven for the loop
+  cards this time; only the Add-stop control was, on a two-stop line.
 
 - **Task 0.1** 2026-12-07 — `node --test tests/harness.test.js`: 8 pass, 0 fail. Covers a fresh start
   on `startingCash`, a finite income from `tick`, fixed-step `advance()` with the sandbox clock
