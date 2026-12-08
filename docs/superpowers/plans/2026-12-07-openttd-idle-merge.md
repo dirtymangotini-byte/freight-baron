@@ -547,6 +547,28 @@ therefore describe a player who never saves for research, not the game's own cei
 one tick past the loop, so a six-hour run's last table row is 4 h. The run itself is six hours.
 
 - **3.1** Re-run the 2 h and 6 h sims; confirm no plateau and no runaway; record numbers.
+- **3.1 re-run, research-budget bot** 2026-12-08, `node tools/balance-sim.js --hours=6`:
+
+| at | cash | income | lines | vehicles | fleet |
+| --- | --- | --- | --- | --- | --- |
+| 15 m | $11.9K | $156.64/s | 11 | 28 | Drone Swarm |
+| 1 h | $77.2K | $373.41/s | 12 | 52 | Cargo Plane |
+| 2 h | $494.6K | $837.59/s | 29 | 87 | Maglev Freight |
+| 3 h | $650.8K | $1.8K/s | 51 | 110 | Orbital Freighter |
+| 4 h | $1.20M | $2.0K/s | 69 | 128 | Fusion Hauler |
+
+- Every tier is reached inside six hours: Hyperloop 1 h 19 m, Maglev 1 h 41 m, Orbital 2 h 49 m,
+  Fusion 3 h 46 m. The `some transports were still locked` warning is gone and the board ends at
+  12/14.
+- Deliberately slower than the old bot, and not comparable to it clock for clock: half of income is
+  held for research and every new lane carries a vehicle, so the six-hour run opens 87 lanes rather
+  than 378, and income is $373/s at 1 h against the old $996/s. The table above describes a bot that
+  never saved; this one describes one that does.
+- No plateau and no runaway: income climbs ×2.4 from 15 min to 1 h, ×2.2 to 2 h, ×2.2 to 3 h, then
+  flattens at $2.0K/s as research finishes and the fleet budget does most of the work.
+- `tests/fixtures/balance-baseline.json` and `route-baseline.json` were captured with the old rule.
+  They stay as the pre-mechanic parity references; absolute pacing before and after this bot change
+  should not be subtracted from one another.
 - **3.2** Extend `routeHints` with two sentences: "Riga sees a vehicle every 4 min — its rating is
   falling" and "this leg is slow for its distance, so it pays 78 %".
 - **3.3** Office managers: `routePlanner` may add a stop to an existing route when that beats a new
@@ -655,8 +677,41 @@ the knob. The 2 h command is the gate's: `node tools/route-choice.js --hours=2 -
 - **Rejected: `networkValueScale` stays `1`.** The only edit was the one-line knob, reverted, so
   no code changed; the result is written down so nobody repeats the run.
 
+**Research-budget bot, 2 h and 6 h** — 2026-12-08. The gate did not change; the bot did.
+
+`tools/balance-sim.js` used to buy a vehicle whenever cash passed `3 ×` its price. That rule caps the
+bank at a few vehicle costs — far below Air Cargo's $90K — so the bot could never save for research:
+the six-hour run stopped on Cargo Planes with four transports locked. It now splits income instead:
+`researchShare = 0.5`, so half of every dollar earned is banked and the next technology is bought the
+moment cash passes its price, while the other half is a fleet budget that pays for lanes, vehicles,
+retrofits and stop surveys. A reserve on top of the bank could not do this job: one that grows with
+income freezes the fleet, and one that does not is outrun by the same `3 ×` rule.
+
+| Condition | 2 h | 6 h |
+| --- | --- | --- |
+| a — 3+ stops in a reordered order | **pass** 3 / 3 | **pass** 3 / 3 |
+| b — Jaccard ≤ 0.80 | **pass** 0.373 | **pass** 0.492 |
+| c — milestones within ±25 % | **pass** −18.9 % (`20 lines`) | **pass** −22.1 % (`fleet: Fusion Hauler`) |
+| routes opened, two-city / stop-search | 29 / 41 | 87 / 104 |
+
+- (a) is the same three five-stop loops at both horizons. (b) is no longer saturated at six hours:
+  the budgeted bot opens tens of routes rather than all 378, so the two networks are still scarce and
+  0.492 means what it says.
+- (c) stays inside the gate at both horizons. The 6 h worst case is the newest transport
+  (`fleet: Fusion Hauler`, −22.1 %); every milestone from `tech: Just-in-Time Logistics` to
+  `tech: Network Automation` is within 16 %.
+- This is a re-measurement, not a new gate: the mechanic and `networkValueScale = 1` are unchanged,
+  and the Task 1.7 decision stands — now measured with a bot that reaches the late game instead of
+  one that cannot.
+
 ## Verification log
 
+- **Research-budget bot, 2 h and 6 h** 2026-12-08 — `tools/balance-sim.js` now splits income
+  (`researchShare = 0.5`) instead of reserving a threshold, because a threshold could not reach a
+  tech priced above a few vehicles. 46 tests pass. 2 h gate: 3 / 3, 0.373, worst −18.9 %; 6 h gate:
+  3 / 3, 0.492, worst −22.1 %; 6 h sim: Fusion Drive 3 h 45 m and Fusion Hauler 3 h 46 m, board
+  12/14, no locked-transport warning, 87 two-city lanes, income $2.0K/s at 4 h. The baseline
+  fixtures predate the bot change and were not regenerated.
 - **Tuned trial, 2 h** 2026-12-08 — one detached run, untuned then `networkValueScale = 1.15`,
   same revision, knob reverted to `1` afterwards; 46 tests pass and `git diff` is empty. Untuned
   reproduced 348 vs 281 routes, 3 / 3, 0.789, worst −11.6 %. At 1.15: 7 / 7 and 0.379, but the

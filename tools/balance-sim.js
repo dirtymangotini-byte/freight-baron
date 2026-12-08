@@ -58,6 +58,7 @@ function runSim(options = {}) {
   const hours = Number(options.hours) || 2;
   const seconds = Math.round(hours * 3600);
   const stopSearch = !!options.stopSearch;
+  const researchShare = options.researchShare === undefined ? 0.5 : Number(options.researchShare);
 
   const sim = loadGame();
   const Game = sim.Game;
@@ -71,6 +72,7 @@ function runSim(options = {}) {
     hours,
     seconds,
     stopSearch,
+    researchShare,
     Game,
     state,
     milestones: new Map(),
@@ -108,14 +110,28 @@ function runSim(options = {}) {
     record("first line");
   }
 
-  // Cash the bot keeps back so research still happens instead of being eaten by vehicles.
-  function researchReserve() {
-    const next = Game.TECHS.find((tech) => {
-      const info = Game.techInfo(tech.id);
-      return info.ok && !info.owned && !info.lockedBy;
-    });
-    if (!next) return 0;
-    return state.cash > next.cost * 0.4 ? next.cost * 1.15 : 0;
+  // Research budget. The old bot bought a vehicle whenever cash passed 3 × its price,
+  // which caps the bank at a few vehicle costs — below every tech from Air Cargo on —
+  // so it never left Cargo Planes. Instead, half of every dollar earned is banked for
+  // research and only the other half may be spent on fleet, so the bank keeps climbing
+  // past the tech prices. The starting cash seeds the fleet budget so the first line is
+  // still built. A threshold on top of the bank (the old reserve) cannot do this: a
+  // reserve that grows with income freezes the fleet, and one that does not is outrun.
+  let fleetBudget = state.cash;
+  let earnedAtAct = state.totalEarned;
+
+  function collectIncome() {
+    const earned = Math.max(0, state.totalEarned - earnedAtAct);
+    earnedAtAct = state.totalEarned;
+    fleetBudget += earned * (1 - researchShare);
+  }
+
+  function canSpend(cost) {
+    return cost > 0 ? fleetBudget >= cost && state.cash >= cost : false;
+  }
+
+  function spend(cost) {
+    fleetBudget -= cost;
   }
 
   // Adding a stop is a trial, not a purchase: the bot prices candidates with
@@ -124,10 +140,10 @@ function runSim(options = {}) {
   // looks at the five best routes, at most every 30 s, for a gain of at least 10 %.
   let lastAddAttempt = -1e9;
 
-  function tryAddStop(reserve) {
+  function tryAddStop() {
     if (typeof Game.addStopInfo !== "function" || typeof Game.addStop !== "function") return false;
     if (state.playtime - lastAddAttempt < 30) return false;
-    if (state.cash < 20_000 + reserve) return false;
+    if (!canSpend(20_000)) return false;
     lastAddAttempt = state.playtime;
 
     const candidates = [...state.routes]
@@ -152,17 +168,18 @@ function runSim(options = {}) {
     }
 
     if (!best) return false;
-    if (state.cash < best.fee * 1.5 + reserve) return false;
+    if (!canSpend(best.fee)) return false;
 
     const result = Game.addStop(best.route.id, best.cityId, best.position);
     if (!result || !result.ok) return false;
+    spend(best.fee);
     recordOpen(best.route.id, best.route.stops, best.route.vehicles.length, "stop", best.position);
     return true;
   }
 
   // Greedy bot: research, open every worthwhile lane, then stack vehicles on the best ones.
   function act() {
-    const reserve = researchReserve();
+    collectIncome();
 
     for (const tech of Game.TECHS) {
       const info = Game.techInfo(tech.id);
@@ -174,23 +191,28 @@ function runSim(options = {}) {
     }
 
     const opening = Game.bestOpening();
-    if (opening && opening.info.affordable && state.cash > opening.info.total * 1.5 + reserve) {
+    if (opening && opening.info.affordable && canSpend(opening.info.total)) {
       const built = Game.buildRoute(opening.info.a.id, opening.info.b.id);
-      if (built.ok) recordLine(built, opening.info.a.id, opening.info.b.id);
+      if (built.ok) {
+        spend(opening.info.total);
+        recordLine(built, opening.info.a.id, opening.info.b.id);
+      }
     }
 
-    if (stopSearch) tryAddStop(reserve);
+    if (stopSearch) tryAddStop();
 
     const routes = [...state.routes].sort((a, b) => Game.routeInfo(b).rate - Game.routeInfo(a).rate);
     for (const route of routes) {
       const retrofit = Game.retrofitInfo(route.id);
-      if (retrofit.needed && retrofit.affordable && state.cash > retrofit.cost * 4 + reserve) {
+      if (retrofit.needed && retrofit.affordable && canSpend(retrofit.cost)) {
         Game.retrofitRoute(route.id);
+        spend(retrofit.cost);
         break;
       }
       const buy = Game.buyInfo(route.id);
-      if (buy.affordable && state.cash > buy.cost * 3 + reserve) {
+      if (buy.affordable && canSpend(buy.cost)) {
         Game.buyVehicle(route.id);
+        spend(buy.cost);
         break;
       }
     }
@@ -236,7 +258,20 @@ function runSim(options = {}) {
     }
   }
 
-  return { ok: true, dataErrors, hours, seconds, stopSearch, Game, state, milestones, snapshots, opened, openedLog };
+  return {
+    ok: true,
+    dataErrors,
+    hours,
+    seconds,
+    stopSearch,
+    researchShare,
+    Game,
+    state,
+    milestones,
+    snapshots,
+    opened,
+    openedLog,
+  };
 }
 
 // One key per snapshot the run reached: a 2 h run yields 60…5400.
@@ -247,6 +282,7 @@ function report(result) {
   }
   return {
     hours: result.hours,
+    researchShare: result.researchShare,
     ok: result.ok && Number.isFinite(result.state.cash) && Number.isFinite(result.state.lifetimeEarned),
     milestone: Object.fromEntries(result.milestones),
     cashAt,
@@ -270,7 +306,10 @@ function printHuman(result) {
   const rate = (value) =>
     value >= 1000 ? `$${(value / 1000).toFixed(1)}K/s` : `$${value.toFixed(2)}/s`;
 
-  console.log(`Freight Baron balance sim — ${hours} simulated hours, ${Game.TOWNS.length} cities\n`);
+  console.log(
+    `Freight Baron balance sim — ${hours} simulated hours, ${Game.TOWNS.length} cities, ` +
+      `${Math.round((1 - result.researchShare) * 100)} % of income to fleet\n`
+  );
   console.log("time      cash        income       lines  vehicles  fleet");
   for (const snap of snapshots) {
     console.log(
@@ -309,8 +348,9 @@ if (require.main === module) {
   const hours = Number((args.find((arg) => arg.startsWith("--hours=")) || "").split("=")[1]) || 2;
   const json = args.includes("--json");
   const dumpArg = args.find((arg) => arg.startsWith("--dump-routes="));
+  const shareArg = args.find((arg) => arg.startsWith("--research-share="));
 
-  const result = runSim({ hours });
+  const result = runSim({ hours, researchShare: shareArg ? Number(shareArg.split("=")[1]) : undefined });
   if (!result.ok) {
     console.error(`data problems:\n  ${result.dataErrors.join("\n  ")}`);
     process.exit(1);

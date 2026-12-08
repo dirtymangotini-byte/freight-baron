@@ -90,6 +90,7 @@ const scale = search.Game.CONFIG.networkValueScale;
 const report = {
   hours,
   scale: scale === undefined ? null : scale,
+  researchShare: search.researchShare,
   supported,
   modes: {
     twoCity: { opened: paired.length, first12: first(paired) },
