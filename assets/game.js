@@ -139,6 +139,41 @@
     return cargo.value * (1 + km / CONFIG.haulKm);
   }
 
+  // A load pays less the longer it took to reach its stop. The benchmark is the
+  // slowest vehicle in the game, so a faster fleet keeps more of the sticker price.
+  function paymentDecay(hauledKm, age) {
+    const window = (CONFIG.decayWindowLegs * Math.max(1, hauledKm)) / TIERS[0].speed;
+    return clamp(1 - Math.max(0, age) / Math.max(1, window), CONFIG.decayFloor, 1);
+  }
+
+  // Station ratings: service quality per city, decayed lazily on read. A city that
+  // has never seen a vehicle sits at the neutral value, so a new line is not born punished.
+  function stationRating(cityId, now) {
+    const station = state.stations[cityId];
+    if (!station) return CONFIG.ratingNeutral;
+    const at = now === undefined ? state.playtime : now;
+    const score = (station.score || 0) * Math.exp(-Math.max(0, at - station.at) / CONFIG.ratingMemorySeconds);
+    const fresh = clamp(1 - Math.max(0, at - station.last) / CONFIG.ratingMemorySeconds, 0, 1);
+    const freq = clamp(score / CONFIG.ratingCallsTarget, 0, 1);
+    return CONFIG.ratingFloor + (1 - CONFIG.ratingFloor) * (0.55 * fresh + 0.45 * freq);
+  }
+
+  function recordCall(cityId, now) {
+    const station = state.stations[cityId];
+    if (!station) {
+      state.stations[cityId] = { last: now, score: 1, at: now };
+      return;
+    }
+    const decayed = (station.score || 0) * Math.exp(-Math.max(0, now - station.at) / CONFIG.ratingMemorySeconds);
+    station.score = decayed + 1;
+    station.last = now;
+    station.at = now;
+  }
+
+  function stationFactor(cityId) {
+    return 0.6 + 0.4 * stationRating(cityId, state.playtime);
+  }
+
   // A market that has been flooded pays less until the surplus clears.
   function pressureMult(cityId, cargoId) {
     const pressure = state.pressure[keyOf(cityId, cargoId)] || 0;
@@ -184,6 +219,7 @@
       to: toId,
       km,
       price: pricePerUnit(cargo, km),
+      steps: 1,
       share,
       rival: share > 0.05 ? rivalCompany(toId, cargo) : null,
       demand: cityDemand(toId, cargo),
@@ -300,10 +336,13 @@
     const cycle = 2 * leg + waitFor;
     const perUnit =
       flow.price *
+      stationFactor(flow.to) *
+      paymentDecay(km, leg) *
       pressureMult(flow.to, flow.cargo) *
       demandFactor(flow.to, flow.cargo) *
       (1 - rivalShare(flow.to, flow.cargo)) *
-      globalMultiplier();
+      globalMultiplier() *
+      CONFIG.networkValueScale;
     return {
       units,
       leg,
@@ -319,36 +358,119 @@
     };
   }
 
-  function routeInfo(route) {
-    const a = town(route.a);
-    const b = town(route.b);
-    if (!a || !b) return null;
+  // Projection of one vehicle's steady-state earnings on a route. Two stops use the
+  // calibrated pair model; three or more walk the loop and charge every leg, including
+  // the empty ones, because a badly ordered milk run really does spend time earning nothing.
+  function routePlan(route, tierIndex) {
+    const stops = stopsOf(route);
+    const n = stops.length;
+    if (n < 2) return null;
+    const tier = TIERS[tierIndex] || TIERS[0];
+    const boost = routeBoost(route);
+    const legs = [];
+    for (let i = 0; i < n; i += 1) {
+      legs.push({ from: stops[i], to: stops[(i + 1) % n], km: legKm(route, i), cargo: null });
+    }
 
-    const km = distanceKm(a, b);
-    const out = flowBetween(route.a, route.b);
-    const back = flowBetween(route.b, route.a);
+    if (n === 2) {
+      const km = legs[0].km;
+      const out = flowBetween(stops[0], stops[1]);
+      const back = flowBetween(stops[1], stops[0]);
+      const outEst = out ? laneEstimate(out, tierIndex, km) : null;
+      const backEst = back ? laneEstimate(back, tierIndex, km) : null;
+      if (outEst) legs[0].cargo = out.cargo;
+      if (backEst) legs[1].cargo = back.cargo;
+      return {
+        km: 2 * km,
+        cycle: 2 * legSeconds(tierIndex, km) + CONFIG.loadWait,
+        rate: (outEst ? outEst.rate : 0) + (backEst ? backEst.rate : 0),
+        legs,
+      };
+    }
+
+    let time = 0;
+    let revenue = 0;
+    let legsDone = 0;
+    let guard = 0;
+    let index = 0;
+    while (legsDone < n && guard < n * 2) {
+      guard += 1;
+      const pick = nextLoad(route, index);
+      if (!pick) {
+        const km = legKm(route, index);
+        time += legSeconds(tierIndex, km);
+        legs.splice(legsDone, 1, { from: stops[index], to: stops[(index + 1) % n], km, cargo: null });
+        legsDone += 1;
+        index = (index + 1) % n;
+        continue;
+      }
+
+      const supply = Math.max(supplyRateOf(stops[index], pick.cargo), 0.05);
+      const waitFor = Math.min(CONFIG.loadCeiling, Math.max(CONFIG.loadWait, tier.capacity / supply));
+      const units = Math.min(tier.capacity, supply * waitFor);
+      let hauled = 0;
+      let age = 0;
+      for (let k = 0; k < pick.steps; k += 1) {
+        const legIndex = (index + k) % n;
+        const km = legKm(route, legIndex);
+        hauled += km;
+        age += legSeconds(tierIndex, km);
+        legs.splice(legsDone + k, 1, { from: stops[legIndex], to: stops[(legIndex + 1) % n], km, cargo: pick.cargo });
+        legsDone += 1;
+      }
+      time += waitFor + age;
+
+      const destId = stops[pick.toIndex];
+      revenue +=
+        units *
+        pricePerUnit(pick.cargo, hauled) *
+        stationFactor(destId) *
+        paymentDecay(hauled, age) *
+        pressureMult(destId, pick.cargo) *
+        demandFactor(destId, pick.cargo) *
+        (1 - rivalShare(destId, pick.cargo)) *
+        globalMultiplier() *
+        boost *
+        CONFIG.networkValueScale;
+      index = pick.toIndex;
+    }
+
+    return { km: loopKm(route), cycle: time, rate: time > 0 ? revenue / time : 0, legs };
+  }
+
+  function routeInfo(route) {
+    const stops = stopsOf(route);
+    if (stops.length < 2) return null;
+
+    const out = stops.length === 2 ? flowBetween(stops[0], stops[1]) : null;
+    const back = stops.length === 2 ? flowBetween(stops[1], stops[0]) : null;
 
     let rate = 0;
     let nextArrival = null;
+    let firstPlan = null;
     for (const vehicle of route.vehicles) {
-      const leg = legSeconds(vehicle.tier, km);
-      if (out) rate += laneEstimate(out, vehicle.tier, km).rate;
-      if (back) rate += laneEstimate(back, vehicle.tier, km).rate;
+      const plan = routePlan(route, vehicle.tier);
+      if (plan) {
+        rate += plan.rate;
+        if (!firstPlan) firstPlan = plan;
+      }
       if (vehicle.moving) {
+        const leg = legSeconds(vehicle.tier, legKm(route, vehicle.stopIndex));
         const remaining = Math.max(0, leg - vehicle.t);
         nextArrival = nextArrival === null ? remaining : Math.min(nextArrival, remaining);
       }
     }
-
-    const tier = route.vehicles.length ? route.vehicles[0].tier : 0;
+    if (!firstPlan) firstPlan = routePlan(route, route.vehicles.length ? route.vehicles[0].tier : 0);
     return {
-      km,
+      km: routeKm(route),
+      stops,
       out,
       back,
       count: route.vehicles.length,
       rate,
       nextArrival,
-      cycle: 2 * legSeconds(tier, km) + CONFIG.loadWait,
+      cycle: firstPlan ? firstPlan.cycle : 0,
+      legs: firstPlan ? firstPlan.legs : [],
     };
   }
 
@@ -486,17 +608,26 @@
     const cargoId = vehicle.cargo;
     const units = vehicle.load;
 
-    // A load pays for the distance it actually rode, not just the last leg.
-    const price = pricePerUnit(cargoId, Math.max(0, vehicle.hauledKm || 0));
+    // A load pays for the distance it actually rode, not just the last leg, and the
+    // clock runs from the moment it left the loading dock.
+    const hauled = Math.max(0, vehicle.hauledKm || 0);
+    const loadedAt = Number.isFinite(vehicle.loadedAt) ? vehicle.loadedAt : state.playtime;
+    const age = Math.max(0, state.playtime - loadedAt);
+    const price = pricePerUnit(cargoId, hauled);
     const share = rivalShare(destId, cargoId);
+    const factor = stationFactor(destId);
     const market =
+      factor *
+      paymentDecay(hauled, age) *
       pressureMult(destId, cargoId) *
       demandFactor(destId, cargoId) *
       (1 - share) *
       globalMultiplier() *
+      CONFIG.networkValueScale *
       routeBoost(route);
     const amount = units * price * market;
 
+    recordCall(destId, state.playtime);
     state.cash += amount;
     state.totalEarned += amount;
     state.lifetimeEarned += amount;
@@ -523,6 +654,8 @@
       cargo: cargoId,
       units,
       amount,
+      hauled,
+      age,
       company: town(company) || town(destId),
     };
   }
@@ -549,7 +682,7 @@
         let km = 0;
         for (let k = 0; k < step; k += 1) km += legKm(route, (index + k) % n);
         const value = CARGO[cargoId].value * (1 + km / CONFIG.haulKm);
-        if (!best || value > best.value) best = { cargo: cargoId, toIndex, km, value };
+        if (!best || value > best.value) best = { cargo: cargoId, toIndex, km, value, steps: step };
         break;
       }
     }
@@ -758,6 +891,120 @@
       wait: 0,
       passThrough: false,
     };
+  }
+
+  // Price and projection for inserting one city into a route. Pure: no cash moves and
+  // the route is untouched, so the bot can price every candidate before choosing.
+  function stopPlan(route, stops) {
+    const probe = {
+      id: route.id,
+      stops,
+      a: stops[0],
+      b: stops[1],
+      vehicles: route.vehicles,
+      boostUntil: route.boostUntil,
+      openedAt: route.openedAt,
+    };
+    const tiers = route.vehicles.map((vehicle) => vehicle.tier);
+    const tierIndex = tiers.length ? Math.max.apply(null, tiers) : bestTierIndex();
+    const plan = routePlan(probe, tierIndex);
+    return plan ? plan.rate * Math.max(1, route.vehicles.length) : 0;
+  }
+
+  function addStopInfo(routeId, cityId, position) {
+    const route = routeById(routeId);
+    if (!route) return { ok: false, reason: "Line not found." };
+    const stops = stopsOf(route);
+    if (!TOWN_BY_ID.has(cityId)) return { ok: false, reason: "Unknown city." };
+    if (stops.includes(cityId)) return { ok: false, reason: "That city is already on this line." };
+    if (stops.length >= CONFIG.maxStops) {
+      return { ok: false, reason: `A line takes at most ${CONFIG.maxStops} stops.` };
+    }
+
+    const pos = clamp(Math.floor(safeNumber(position, stops.length)), 0, stops.length);
+    const nextStops = stops.slice();
+    nextStops.splice(pos, 0, cityId);
+
+    const before = stops[(pos - 1 + stops.length) % stops.length];
+    const after = stops[pos % stops.length];
+    const connects =
+      flowBetween(before, cityId) ||
+      flowBetween(cityId, before) ||
+      flowBetween(cityId, after) ||
+      flowBetween(after, cityId);
+    if (!connects) return { ok: false, reason: "Nothing on that line would trade with this city." };
+
+    const fee = Math.round((buildCost(before, cityId) + buildCost(cityId, after)) * 0.5);
+    return {
+      ok: true,
+      fee,
+      position: pos,
+      stops: nextStops,
+      currentRate: stopPlan(route, stops),
+      projectedRate: stopPlan(route, nextStops),
+    };
+  }
+
+  // Every vehicle keeps pointing at the same cities after the stop list changes: a load
+  // whose destination is gone is dropped rather than delivered at the wrong stop.
+  function remapStops(route, nextStops) {
+    const oldStops = stopsOf(route);
+    for (const vehicle of route.vehicles) {
+      const atCity = oldStops[vehicle.stopIndex];
+      const targetCity =
+        vehicle.target === null || vehicle.target === undefined ? null : oldStops[vehicle.target];
+
+      const atIndex = nextStops.indexOf(atCity);
+      vehicle.stopIndex = atIndex >= 0 ? atIndex : Math.min(vehicle.stopIndex, nextStops.length - 1);
+
+      if (targetCity !== null) {
+        const targetIndex = nextStops.indexOf(targetCity);
+        if (targetIndex < 0 || targetIndex === vehicle.stopIndex) {
+          vehicle.target = null;
+          vehicle.cargo = null;
+          vehicle.load = 0;
+          vehicle.hauledKm = 0;
+        } else {
+          vehicle.target = targetIndex;
+        }
+      }
+    }
+    route.stops = nextStops.slice();
+    route.a = route.stops[0];
+    route.b = route.stops[1];
+  }
+
+  function addStop(routeId, cityId, position) {
+    const info = addStopInfo(routeId, cityId, position);
+    if (!info.ok) return { ok: false, message: info.reason };
+    if (state.cash < info.fee) {
+      return { ok: false, message: `Not enough cash for the survey ($${info.fee}).` };
+    }
+
+    const route = routeById(routeId);
+    remapStops(route, info.stops);
+    state.cash -= info.fee;
+    invalidateLoaders();
+    return {
+      ok: true,
+      route,
+      fee: info.fee,
+      message: `${town(cityId).name} added to ${town(route.stops[0]).name} ↔ ${town(route.stops[1]).name}.`,
+    };
+  }
+
+  function removeStop(routeId, position) {
+    const route = routeById(routeId);
+    if (!route) return { ok: false, message: "Line not found." };
+    const stops = stopsOf(route);
+    if (stops.length <= 2) return { ok: false, message: "A line needs at least two stops." };
+
+    const pos = clamp(Math.floor(safeNumber(position, 0)), 0, stops.length - 1);
+    const nextStops = stops.slice();
+    const removed = nextStops.splice(pos, 1)[0];
+    remapStops(route, nextStops);
+    invalidateLoaders();
+    return { ok: true, removed, message: `${town(removed) ? town(removed).name : removed} removed.` };
   }
 
   function buildRoute(aId, bId) {
@@ -1498,7 +1745,9 @@
               target,
               load: safeNumber(vehicle.load, 0),
               hauledKm: safeNumber(vehicle.hauledKm, 0),
-              loadedAt: safeNumber(vehicle.loadedAt, 0),
+              // A save written before this field existed must not be charged for time
+              // it never spent travelling, so an unknown departure time means "now".
+              loadedAt: safeNumber(vehicle.loadedAt, next.playtime),
               moving: !!vehicle.moving,
               wait: safeNumber(vehicle.wait, 0),
               passThrough: false,
@@ -1748,5 +1997,13 @@
     legKm,
     loopKm,
     nextLoad,
+    routePlan,
+    paymentDecay,
+    stationRating,
+    stationFactor,
+    recordCall,
+    addStopInfo,
+    addStop,
+    removeStop,
   };
 })(window);

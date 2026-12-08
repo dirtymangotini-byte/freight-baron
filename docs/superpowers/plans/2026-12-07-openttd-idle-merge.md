@@ -394,8 +394,9 @@ behind a tuning change. Two blocks of numbers, in this order, both kept.
 
 1. **Untuned.** With `networkValueScale = 1.00`, run
    `node tools/route-choice.js --json > tests/fixtures/gate-result.json` and keep the `untuned` block:
-   conditions (a) and (b), the raw milestone clocks and the 2 h sim's `cashAt`. Income will sit
-   ~25–35 % under baseline (0.75 decay × ~0.9 rating); that is the mechanic talking, not a bug.
+   conditions (a) and (b), the raw milestone clocks and the 2 h sim's `cashAt`. Income will sit under
+   baseline (the first run measured −14.5 % at worst, because the bot upgrades out of slow-tier decay
+   quickly); that is the mechanic talking, not a bug.
 2. **The gate, on the untuned numbers:**
 
    | # | Condition | Basis |
@@ -409,7 +410,8 @@ behind a tuning change. Two blocks of numbers, in this order, both kept.
 3. **Tuned.** Only once (a) and (b) pass, set `CONFIG.networkValueScale` — one knob — so the 2 h
    milestone clocks land within ±25 % of `balance-baseline.json` (condition (c): a better game, not a
    slower one). Do not touch `haulKm`, `TIERS` or `TECHS`. Rerun the same command and keep the
-   `tuned` block beside the untuned one in `gate-result.json`.
+   `tuned` block beside the untuned one in `gate-result.json`. If (c) already passes untuned, leave
+   the knob at `1` and say so — tuning for its own sake is churn.
 4. Paste both blocks into "Gate result" below with the date and the chosen scale, then commit.
 
 > The gate proves the mechanic *can* change a competent player's choices; it cannot prove it is fun.
@@ -498,7 +500,24 @@ already exist (`routing` / `stations` / `payment`), keep the IIFE-over-`state` s
 
 ## Gate result
 
-_(filled in by Task 1.7; leave blank until then)_
+**Task 1.7, untuned** — 2026-12-07, `networkValueScale = 1`,
+`node tools/route-choice.js --hours=2 --json`.
+
+| Condition | Result | Value |
+| --- | --- | --- |
+| a — ≥3 of the first 12 use 3+ stops in a reordered order | **pass** | 4 with 3+ stops, 4 reordered |
+| b — Jaccard ≤ 0.80 | **pass** | 0.731 |
+| c — milestones within ±25 % | **pass, unneeded** | worst −14.5 % |
+
+- Opened: **348** routes two-city vs **261** stop-search.
+- The loops are five stops long and genuinely reordered: `chicago → rotterdam → mumbai →
+  los-angeles → seoul` against `mumbai → los-angeles → shanghai → chicago → rotterdam`.
+- Worst pacing: `$100,000 cash` −14.5 %, `tech: Just-in-Time Logistics` −13.6 %; `40 lines` +6.4 %.
+  The predicted 25–35 % hit did not appear because the bot upgrades out of lorry-speed decay quickly.
+- **No tuning was applied.** `networkValueScale` is still `1` and the tuned block is empty; (c) already
+  passes untuned, so the knob may turn out to be unnecessary.
+- Cost bound: the bot prices the five busiest routes, every 30 s, for a ≥10 % gain. Unbounded pricing
+  was correct but dominated the run (a 2 h gate is ~96 s with the bound in place).
 
 ## Verification log
 
@@ -519,6 +538,14 @@ _(filled in by Task 1.7; leave blank until then)_
   dock empty kept its cargo label and inherited distance it never carried, and a partly-loaded
   vehicle looked like it was passing through, so it left the dock early. `passThrough` is now set at
   arrival, and distance only accrues while a load is aboard.
+- **Tasks 1.4–1.6b** 2026-12-07 — 39 tests pass. Decay: a lorry at reference speed keeps 0.75, the
+  floor is 0.35, and dock waits are excluded because age starts at departure. Ratings: an unserved
+  station sits at 0.7075, one call lifts it to 0.75625, the rating is monotone in freshness and in
+  frequency, and hostile save data is contained. Projections: `routePlan` walks every leg of a loop,
+  `incomePerSecond` equals the sum of plans, and a served destination projects more. Stop API:
+  `addStopInfo` is pure, `addStop` charges once, `removeStop` remaps vehicle targets and drops a load
+  whose destination is gone. Two bugs found: a departure at playtime 0 was treated as an unknown
+  time and handed the decay floor, and a test's `__proto__` literal set a prototype instead of a key.
 - **Task 1.6b** added to the plan: the stop API belongs in the model slice, not the UI slice. The
   gate cannot run until the bot can add a stop, so leaving the API in Task 2.2 made the gate depend
   on the work it is supposed to gate.

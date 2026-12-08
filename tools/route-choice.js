@@ -11,9 +11,10 @@
  *   node tools/route-choice.js
  *   node tools/route-choice.js --hours=2 --json > tests/fixtures/gate-result.json
  *
- * Until Tasks 2.2/2.3 ship Game.addStopInfo()/Game.addStop() there is no way to add a
- * stop, so both modes are identical by construction and the gate cannot pass yet. That
- * is the expected starting number, and the report says so.
+ * The stop search prices the five busiest routes, at most every 30 s, and only for a
+ * projected gain of 10 % or more: pricing every city on every route every ten seconds
+ * is unbounded and would dominate the run. It prices with Game.addStopInfo(), so a
+ * trial costs nothing, and calls Game.addStop() once on the winner.
  */
 "use strict";
 

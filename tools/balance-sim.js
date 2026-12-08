@@ -118,14 +118,24 @@ function runSim(options = {}) {
     return state.cash > next.cost * 0.4 ? next.cost * 1.15 : 0;
   }
 
-  // Adding a stop is a trial, not a purchase: the bot prices every candidate with
-  // Game.addStopInfo() and only then mutates. That API arrives with Task 2.2, so this
-  // whole branch is inert until then and the two modes are identical by construction.
+  // Adding a stop is a trial, not a purchase: the bot prices candidates with
+  // Game.addStopInfo() and only then mutates, because removeStop refunds nothing.
+  // Pricing every city on every route every ten seconds is unbounded, so the search
+  // looks at the five best routes, at most every 30 s, for a gain of at least 10 %.
+  let lastAddAttempt = -1e9;
+
   function tryAddStop(reserve) {
     if (typeof Game.addStopInfo !== "function" || typeof Game.addStop !== "function") return false;
+    if (state.playtime - lastAddAttempt < 30) return false;
+    if (state.cash < 20_000 + reserve) return false;
+    lastAddAttempt = state.playtime;
+
+    const candidates = [...state.routes]
+      .sort((a, b) => Game.routeInfo(b).rate - Game.routeInfo(a).rate)
+      .slice(0, 5);
 
     let best = null;
-    for (const route of state.routes) {
+    for (const route of candidates) {
       const base = Game.routeInfo(route);
       if (!base || !route.stops) continue;
       for (const city of Game.TOWNS) {
@@ -134,7 +144,7 @@ function runSim(options = {}) {
           const info = Game.addStopInfo(route.id, city.id, position);
           if (!info || !info.ok) continue;
           const gain = info.projectedRate - base.rate;
-          if (gain > 0 && (!best || gain > best.gain)) {
+          if (gain > base.rate * 0.1 && (!best || gain > best.gain)) {
             best = { route, cityId: city.id, position, gain, fee: info.fee || 0 };
           }
         }
