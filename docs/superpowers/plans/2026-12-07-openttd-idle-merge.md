@@ -687,12 +687,12 @@ moment cash passes its price, while the other half is a fleet budget that pays f
 retrofits and stop surveys. A reserve on top of the bank could not do this job: one that grows with
 income freezes the fleet, and one that does not is outrun by the same `3 ×` rule.
 
-| Condition | 2 h | 6 h |
-| --- | --- | --- |
-| a — 3+ stops in a reordered order | **pass** 3 / 3 | **pass** 3 / 3 |
-| b — Jaccard ≤ 0.80 | **pass** 0.373 | **pass** 0.492 |
-| c — milestones within ±25 % | **pass** −18.9 % (`20 lines`) | **pass** −22.1 % (`fleet: Fusion Hauler`) |
-| routes opened, two-city / stop-search | 29 / 41 | 87 / 104 |
+| Condition | 2 h | 6 h | 6 h re-run (`783abc4`) |
+| --- | --- | --- | --- |
+| a — 3+ stops in a reordered order | **pass** 3 / 3 | **pass** 3 / 3 | **pass** 3 / 3 — unchanged |
+| b — Jaccard ≤ 0.80 | **pass** 0.373 | **pass** 0.492 | **pass** 0.492 — unchanged |
+| c — milestones within ±25 % | **pass** −18.9 % (`20 lines`) | **pass** −22.1 % (`fleet: Fusion Hauler`) | **pass** −22.1 % (`fleet: Fusion Hauler`) — unchanged |
+| routes opened, two-city / stop-search | 29 / 41 | 87 / 104 | 87 / 104 — unchanged |
 
 - (a) is the same three five-stop loops at both horizons. (b) is no longer saturated at six hours:
   the budgeted bot opens tens of routes rather than all 378, so the two networks are still scarce and
@@ -704,6 +704,21 @@ income freezes the fleet, and one that does not is outrun by the same `3 ×` rul
 - (c) stays inside the gate at both horizons. The 6 h worst case is the newest transport
   (`fleet: Fusion Hauler`, −22.1 %); every milestone from `tech: Just-in-Time Logistics` to
   `tech: Network Automation` is within 16 %.
+- **The 6 h gate was re-run on the current bot and nothing moved.** `node tools/route-choice.js
+  --hours=6 --json` (12 min) on `783abc4`, the revision after review findings 3–5, reproduces every
+  summary number in the 6 h column: 87 / 104 routes, 3 / 3, 0.492, −22.1 % (`fleet: Fusion Hauler`),
+  and the same three five-stop loops (`los-angeles → shanghai → chicago → dubai → mumbai`,
+  `shanghai → chicago → perth → johannesburg → los-angeles`,
+  `shanghai → chicago → sao-paulo → sydney → los-angeles`). That is the expected result — an
+  un-prestiged run credits `totalEarned` and `lifetimeEarned` identically, and the share clamp only
+  touches a bad argument — but it is measured, not assumed, and it means findings 3–5 left the 6 h
+  gate where it was as well as the 2 h one.
+- **The 6 h margin is thin and worth watching.** −22.1 % is 2.9 pp inside ±25 %, and the next four
+  clocks are `tech: Fusion Drive` −22.0 %, `40 lines` −21.7 %, `tech: Orbital Launch` −20.9 % and
+  `fleet: Orbital Freighter` −20.7 %: the late game sits in a band just under the limit, so any
+  change that costs the stop-search bot 3 pp at the end turns (c) red even though (a) and (b) pass.
+  Neither bot exhausted its fleet budget (82,136 two-city, 122,441 stop-search unspent at 6 h), so
+  the 6 h network is not limited by the split.
 - This is a re-measurement, not a new gate: the mechanic and `networkValueScale = 1` are unchanged,
   and the Task 1.7 decision stands — now measured with a bot that reaches the late game instead of
   one that cannot.
@@ -815,6 +830,11 @@ waits for a slice of its own; finding 1 was corrected by measurement in **Margin
 
 ## Verification log
 
+- **6 h gate re-run** 2026-12-08 — `node tools/route-choice.js --hours=6 --json` (12 min) on
+  `783abc4`: 87 / 104 routes, (a) 3 / 3, (b) 0.492, (c) −22.1 % (`fleet: Fusion Hauler`). Identical to
+  the recorded 6 h gate and to its three loop stop lists; no condition, clock or route count moved.
+  46 tests pass. The 6 h margin is 2.9 pp inside the limit with the next four clocks at −22.0 % to
+  −20.7 %, so the late game has little headroom.
 - **Review findings 3–5, 2 h** 2026-12-08 — income is read from `state.lifetimeEarned` (prestige-proof;
   every income path credits it alongside `totalEarned`), `researchShare` is clamped to 0…1 with a
   stderr warning and a `0.5` fallback for a non-numeric argument, and `fleetBudget` is in `report()`
