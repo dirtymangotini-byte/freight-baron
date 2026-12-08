@@ -696,7 +696,8 @@ income freezes the fleet, and one that does not is outrun by the same `3 ×` rul
 
 - (a) is the same three five-stop loops at both horizons. (b) is no longer saturated at six hours:
   the budgeted bot opens tens of routes rather than all 378, so the two networks are still scarce and
-  0.492 means what it says.
+  0.492 means what it says. (How much of that shrink is the split and how much is the spending
+  margins the same commit removed is measured below; it is mostly the margins.)
 - (c) stays inside the gate at both horizons. The 6 h worst case is the newest transport
   (`fleet: Fusion Hauler`, −22.1 %); every milestone from `tech: Just-in-Time Logistics` to
   `tech: Network Automation` is within 16 %.
@@ -704,8 +705,72 @@ income freezes the fleet, and one that does not is outrun by the same `3 ×` rul
   and the Task 1.7 decision stands — now measured with a bot that reaches the late game instead of
   one that cannot.
 
+**Split sensitivity, 2 h** — 2026-12-08, `networkValueScale = 1`, one detached command per share:
+`node tools/route-choice.js --hours=2 --json --research-share=0.35` (and `0.65`). The gate command
+now takes `--research-share=` so the split can be turned without editing the file.
+
+| Condition | `0.35` | `0.50` (recorded above) | `0.65` |
+| --- | --- | --- | --- |
+| a — 3+ stops in a reordered order | **fails** 0 / 0 | pass 3 / 3 | pass 5 / 5 |
+| b — Jaccard ≤ 0.80 | pass 0.594 | pass 0.373 | pass 0.111 |
+| c — milestones within ±25 % | pass −4.3 % (`tech: Maglev Freight`) | pass −18.9 % (`20 lines`) | pass by 0.005 pp: −24.995 % (`10 lines`) |
+| routes opened, two-city / stop-search | 52 / 58 | 29 / 41 | 13 / 27 |
+
+- **The split is load-bearing, and 0.50 is the only share of the three that passes all three
+  conditions with room.** (a) and (b) improve monotonically as the research share rises and (c)
+  degrades monotonically; 0.50 sits at the interior point where all three hold.
+- At `0.35` the stop-search bot never adds a stop: `--dump-routes` shows **0** `via: "stop"` entries
+  in 2 h and no route longer than two stops, so (a) does not merely miss the first 12 — nothing is
+  composed. With 65 % of income the bot can always afford another paired lane, and `bestOpening()`
+  runs before `tryAddStop()` in every `act()`, so the budget goes to new lanes (58 against 41) and
+  the loop never wins. The gate's (a) is therefore a statement about how cash-constrained the bot
+  is, not only about stop lists: divergence appears when a lane is no longer the better buy.
+- At `0.65` (a) and (b) look excellent and (c) passes by **0.005 pp** — `10 lines` −24.995 %,
+  `tech: Maglev Freight` −24.469 %, `fleet: Maglev Freight` −24.268 %. That is a coin-flip, and the
+  two-city baseline it is measured against has collapsed to **13** routes, so (b)'s 0.111 compares
+  two different budgets in exactly the way the 1.15 trial did. Not a better setting; a smaller one.
+- Nothing was retuned: `researchShare` stays `0.5`. The three runs are the evidence that the
+  recorded 2 h gate is a property of the split as well as of the stop list, since the same bot with
+  the same game data fails (a) at 0.35 and (c) at the boundary at 0.65.
+
+**Fresh-eyes review of the research-budget commit** — 2026-12-08, reading `695e0af` and probing it
+with `researchShare = 0`.
+
+1. **The commit changes the spending policy, not only the research budget.** `5a3db2b` bought a
+   lane only when `cash > total × 1.5`, a retrofit at `× 4` and a vehicle at `× 3`; `695e0af`
+   replaced all three margins with `canSpend(cost)`, i.e. `cash ≥ cost`. That is what pins cash near
+   zero (2 h at `researchShare = 0`: `$50`–`$2.2K` at every checkpoint) and leaves lanes unaffordable.
+   Measured: at `--research-share=0` — no research spending at all — the bot opens **53** routes
+   against the margin bot's **348**. So the fall from 348 to 29 is mostly the removed margins, and the
+   6 h claim that the budget explains the small network needs that correction. The useful follow-up
+   is one run with the margins restored behind a flag, at `0.5`, to attribute (a) and (b) properly;
+   it was not run here because it is a new policy variant, not a check of this one.
+2. **The split is one-sided, so the fleet's real share is ≤ `1 − researchShare`.** Only fleet
+   purchases debit `fleetBudget`; technology is bought from raw `state.cash` with no budget of its
+   own. `canSpend()` also needs `cash ≥ cost`, so budget credits the bot cannot cash in accumulate
+   (`fleetBudget = cash + tech spend` once nothing is held back, which is why the constraint is
+   vacuous at `0`). The header's "50 % of income to fleet" is an upper bound, and how far below it
+   the bot lands depends on when techs fall due. A tech budget (`researchShare` of income, same
+   shape) would make the two sides symmetric and the share mean what it says.
+3. **Latent prestige bug.** `earnedAtAct` tracks `state.totalEarned`, which `prestige()` resets to
+   `0`, so `Math.max(0, …)` stops collecting income until the new run passes the old high-water
+   mark — the fleet budget would freeze after a prestige. `state.lifetimeEarned` is prestige-proof
+   and identical otherwise. No effect on any recorded run: the bot never prestiges.
+4. **Silent `NaN`.** `--research-share=abc` gives `NaN`, so `canSpend()` is false forever and the run
+   reports a clean 0-route simulation. Clamp or reject the value (0…1).
+5. **Auditability.** The JSON carries `researchShare` but not the budget left unspent, so a report
+   cannot show whether the budget or cash was binding. One extra field (`fleetBudget`) in `report()`
+   would make runs 1 and 2 checkable from the artefact instead of by re-reading the code.
+
+No behaviour was changed by this review; findings 1–5 are recorded for the next slice.
+
 ## Verification log
 
+- **Split sensitivity and review, 2 h** 2026-12-08 — `tools/route-choice.js` gained
+  `--research-share=` (passed to both modes, printed in the header). 0.35: (a) 0/0, 0.594, −4.3 %,
+  52 / 58 routes, 0 stop additions in the dump. 0.50: 3 / 3, 0.373, −18.9 %, 29 / 41. 0.65: 5 / 5,
+  0.111, −24.995 %, 13 / 27. `--research-share=0` opened 53 routes against the margin bot's 348, so
+  the network shrink is mostly the spending margins, not the split. 46 tests pass.
 - **Research-budget bot, 2 h and 6 h** 2026-12-08 — `tools/balance-sim.js` now splits income
   (`researchShare = 0.5`) instead of reserving a threshold, because a threshold could not reach a
   tech priced above a few vehicles. 46 tests pass. 2 h gate: 3 / 3, 0.373, worst −18.9 %; 6 h gate:

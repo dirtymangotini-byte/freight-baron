@@ -10,6 +10,7 @@
  *
  *   node tools/route-choice.js
  *   node tools/route-choice.js --hours=2 --json > tests/fixtures/gate-result.json
+ *   node tools/route-choice.js --hours=2 --research-share=0.35   # spend the split as a lever
  *
  * The stop search prices the five busiest routes, at most every 30 s, and only for a
  * projected gain of 10 % or more: pricing every city on every route every ten seconds
@@ -23,9 +24,11 @@ const { runSim } = require("./balance-sim.js");
 const args = process.argv.slice(2);
 const hours = Number((args.find((arg) => arg.startsWith("--hours=")) || "").split("=")[1]) || 2;
 const json = args.includes("--json");
+const shareArg = args.find((arg) => arg.startsWith("--research-share="));
+const researchShare = shareArg ? Number(shareArg.split("=")[1]) : undefined;
 
-const twoCity = runSim({ hours, stopSearch: false });
-const search = runSim({ hours, stopSearch: true });
+const twoCity = runSim({ hours, stopSearch: false, researchShare });
+const search = runSim({ hours, stopSearch: true, researchShare });
 
 for (const result of [twoCity, search]) {
   if (!result.ok) {
@@ -113,7 +116,10 @@ const line = (route) => `${route.stops.join(" → ")}${route.stops.length > 2 ? 
 if (json) {
   console.log(JSON.stringify(report, null, 2));
 } else {
-  console.log(`Freight Baron route choice — ${hours} simulated hours\n`);
+  console.log(
+    `Freight Baron route choice — ${hours} simulated hours, ` +
+      `${Math.round((1 - search.researchShare) * 100)} % of income to fleet\n`
+  );
 
   for (const [title, routes] of [
     ["two-city bot", paired],
