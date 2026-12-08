@@ -272,7 +272,8 @@ meaningless. Re-diff the fixture after this and expect it byte-identical.
 
 ## 8. Slice 1 — network core (stops + ratings + decay)
 
-Every task is test-first, and each task ends with `node --test tests/` green and a commit.
+Every task is test-first, and each task ends with `node --test tests/*.test.js` green and a commit.
+(`node --test tests/` does not work: Node tries to load the directory as a module. Pass the glob.)
 
 ### Task 1.1 — `stops` enters the model
 
@@ -368,6 +369,21 @@ Files: `assets/game.js`, `assets/ui.js`, `tests/projection.test.js` (new)
    simulated hour.
 5. Commit.
 
+### Task 1.6b — stop mutation API (model only, no UI)
+
+Files: `assets/game.js`, `assets/data.js`, `tests/routing.test.js`
+
+The gate in Task 1.7 needs the bot to be able to add a stop, and the bot lives in
+`tools/route-choice.js`, not in the DOM. So the model API ships here, before the UI:
+
+1. Tests first: `addStopInfo(routeId, cityId, position)` is pure — no cash, no mutation — and returns
+   `{ ok, fee, projectedRate }`; `addStop` charges the fee from `addStopInfo`, refuses duplicates and
+   `> maxStops`; `removeStop` refuses below two stops, refunds nothing, and remaps every vehicle's
+   `target` so a load is not delivered at the wrong stop.
+2. Implement, then run `node tools/route-choice.js --hours=1` and confirm `supported: true` and that
+   the two modes finally diverge (or do not — that is the gate's job to report).
+3. Commit.
+
 ### Task 1.7 — **the bot-divergence gate**, then retune
 
 Files: `assets/data.js`, `tools/route-choice.js` (edit), `tests/fixtures/gate-result.json` (new)
@@ -417,12 +433,9 @@ Files: `assets/ui.js`, `assets/styles.css`, `tests/` (none — DOM is manual)
 
 Files: `assets/ui.js`, `assets/game.js`, `tests/routing.test.js`
 
-1. Test first: `addStop(routeId, cityId, position)` refuses duplicates, refuses `> maxStops`, refuses
-   a city that shares no cargo either way, charges a survey fee (`buildCost` between the new neighbours,
-   halved), and leaves vehicles' `stopIndex` pointing at the same city they were heading to. Ship a
-   companion `addStopInfo(routeId, cityId, position)` — pure, no cash, no mutation, returning
-   `{ ok, fee, projectedRate }` — because `tools/route-choice.js` prices candidates with it; without
-   that split, every trial would pay a survey fee and the bot would search with a shrinking wallet.
+1. The model API (`addStopInfo` / `addStop` / `removeStop`) already ships in Task 1.6b; this task is
+   the picker and the card only. Test the refusal cases again through the UI-facing call, and check
+   that a city with no cargo either way still cannot be added.
 2. Implement; open the picker from the route card with the same chooser UI the map already uses.
 3. Test passes; manual check on desktop and phone.
 
@@ -499,6 +512,16 @@ _(filled in by Task 1.7; leave blank until then)_
   the parity reference for Tasks 1.1–1.6.
 - **Task 0.2 note** — a 2 h run's last snapshot is 90 min, so there is no 7 200 key; the sim stops
   before minute 120. Compare only the keys a run actually reached.
+- **Tasks 1.1–1.3** 2026-12-07 — `tests/routing.test.js` (8 tests) and `tests/harness.test.js`
+  (8 tests): 16 pass, 0 fail. `node tools/balance-sim.js --hours=2 --json` is still **byte-identical**
+  to `balance-baseline.json`, and a 1 h dump matches `HEAD`'s 113 route choices in the same order.
+  Two parity bugs were found and fixed this way, both invisible at one stop: a vehicle that left a
+  dock empty kept its cargo label and inherited distance it never carried, and a partly-loaded
+  vehicle looked like it was passing through, so it left the dock early. `passThrough` is now set at
+  arrival, and distance only accrues while a load is aboard.
+- **Task 1.6b** added to the plan: the stop API belongs in the model slice, not the UI slice. The
+  gate cannot run until the bot can add a stop, so leaving the API in Task 2.2 made the gate depend
+  on the work it is supposed to gate.
 - **Task 0.3** 2026-12-07 — `balance-sim.js` now loads through `tools/headless.js`, and the 2 h
   fixture stayed byte-identical after that refactor (`diff -q` clean), so the shared loader changed
   no numbers. `--dump-routes` wrote `tests/fixtures/route-baseline.json`: 378 routes, first
