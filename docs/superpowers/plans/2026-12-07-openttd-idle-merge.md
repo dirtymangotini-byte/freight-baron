@@ -631,8 +631,38 @@ No tuning was applied; this is the number the play session has to justify.
   out-earn a pair — it moves money in time and nothing else. Turning it would buy no decision
   difference, and since (b) passes at 2 h by 0.011, it could only cost some. **Scale stays `1`.**
 
+**Tuned trial, 2 h at 1.15** — 2026-12-08, `networkValueScale = 1.15`, reverted after the run.
+Both blocks came from one detached run on one revision, untuned first, so the only difference is
+the knob. The 2 h command is the gate's: `node tools/route-choice.js --hours=2 --json`.
+
+| Condition | Untuned (1.00) | Trial (1.15) |
+| --- | --- | --- |
+| a — 3+ stops in a reordered order | 3 / 3 | 7 / 7 |
+| b — Jaccard ≤ 0.80 | 0.789 | 0.379 |
+| c — milestones within ±25 % | worst −11.6 % | **worst +67.7 %** (`$100,000 cash`) |
+
+- (c) fails by a wide margin, so the trial loses on the condition the tuning was supposed to
+  improve: the stop-search bot reaches `$100,000 cash` 67.7 % *later* than the two-city bot at
+  1.15, against 11.6 % earlier at 1.00. `tech: Just-in-Time Logistics` +15.1 %, `40 lines` −19.4 %,
+  `tech: Vacuum Transit` +13.3 %.
+- The better-looking (a) and (b) are not a clean signal. At 1.15 the two-city bot opens 119 routes
+  by 2 h instead of 348 (the stop-search bot 272 instead of 281), so the two networks being
+  compared have different budgets, not the same player with a different rule. A 15 % revenue
+  multiplier against unchanged vehicle and survey prices flips the bot's absolute rule — buy a
+  vehicle whenever cash passes `3 × cost` — from "open more lanes" to "fleet up".
+- The untuned block reproduced exactly (348 vs 281 routes, 3 / 3, 0.789, worst −11.6 %), so the
+  recorded 2026-12-07 numbers still describe `HEAD`.
+- **Rejected: `networkValueScale` stays `1`.** The only edit was the one-line knob, reverted, so
+  no code changed; the result is written down so nobody repeats the run.
+
 ## Verification log
 
+- **Tuned trial, 2 h** 2026-12-08 — one detached run, untuned then `networkValueScale = 1.15`,
+  same revision, knob reverted to `1` afterwards; 46 tests pass and `git diff` is empty. Untuned
+  reproduced 348 vs 281 routes, 3 / 3, 0.789, worst −11.6 %. At 1.15: 7 / 7 and 0.379, but the
+  worst clock is +67.7 % at `$100,000 cash` (`tech: Just-in-Time Logistics` +15.1 %, `40 lines`
+  −19.4 %, `tech: Vacuum Transit` +13.3 %), and the two-city bot's own network shrank 348 → 119
+  routes, so the divergence is measured across two different budgets. Fail on (c); knob stays `1`.
 - **Slice 2, Add-stop re-enable** 2026-12-08 — 46 tests pass. Playwright at 1280×900 against a
   Shanghai ↔ Seoul line: with cash at `$1` the Add button is disabled and the note reads
   `Survey $5.44K · -$3.39/s · slower than leaving it out`; setting cash to `$5M` and waiting one
