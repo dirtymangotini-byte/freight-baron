@@ -472,9 +472,18 @@ Files: `assets/ui.js`, `assets/game.js`, `tests/routing.test.js`
 `perRun / cycle`, with the station phrase beside it) and one suggestion row: the best third city and
 what it adds. `Game.stopSuggestion(fromId, toId)` prices every candidate with `routePlan` on a probe
 route and returns nothing when no city helps — the first version returned the least-bad candidate,
-which the modal then rendered as `+-29%`. Caveat for the play session: the gain compares one
-vehicle's `£/s`, and a third stop adds a revenue leg to the same cycle, so a suggestion can read
-+100% while ignoring the survey fee.
+which the modal then rendered as `+-29%`.
+
+The offer is now honest about what it measures. It names the survey `addStopInfo` will charge, the
+one-vehicle `£/s` the extra leg adds, and how long that extra takes to earn the survey back —
+Sydney↔Istanbul reads +$0.54/s, $4.55K, paid back in 2h 19m instead of a bare +104 %. The fee is
+computed with the same `buildCost` pair and the same append position as `addStopInfo`, and a test
+pins the two to the dollar. Candidates the line would not trade with are skipped, as `addStopInfo`
+skips them.
+
+**Cost.** Pricing all 26 candidates is 0.2 ms in this workspace and 0.4 ms for a whole picker
+change measured in the page, so it is **not memoised** — a cache would cost more in staleness risk
+than it saves. If that ever changes, the measurement is the thing to repeat.
 
 **Aliases deleted.** `route.a` / `route.b` are gone from the model, the save, the map and the cards;
 `code_search` now finds them only in the two assertions that check for their absence. The map draws
@@ -580,6 +589,10 @@ No tuning was applied; this is the number the play session has to justify.
   `addStopInfo` is pure, `addStop` charges once, `removeStop` remaps vehicle targets and drops a load
   whose destination is gone. Two bugs found: a departure at playtime 0 was treated as an unknown
   time and handed the decay floor, and a test's `__proto__` literal set a prototype instead of a key.
+- **Suggestion fee and cost** 2026-12-07 — the third-stop row quotes the survey and its payback
+  instead of a percentage, and the fee is asserted equal to `addStopInfo`'s for the same city and
+  position. Timing: `stopSuggestion` 0.2 ms, a full picker change 0.4 ms (page, 360 px viewport).
+  No cache added; the number is in the plan so the next person can re-measure rather than assume.
 - **Task 2.4** 2026-12-07 — 45 tests pass. Browser check on a five-stop Chicago→Rotterdam→Mumbai→
   Los Angeles→Seoul loop: rows fitted at 1280×900 and 360 px with no document, card or row overflow,
   every control 44 px. Two defects found and fixed by looking: rows ellipsized their cargo line to

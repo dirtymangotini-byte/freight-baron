@@ -153,6 +153,20 @@ test("the build modal's stop suggestion names a city the line does not already c
   assert.ok(sim.Game.routeById(route.id), "pricing a suggestion builds nothing");
 });
 
+test("the suggested stop quotes the survey addStopInfo would charge", () => {
+  const sim = loadGame();
+  const suggestion = sim.Game.stopSuggestion("chicago", "rotterdam");
+  assert.ok(suggestion && suggestion.fee > 0, "the modal must name a fee, not hide it");
+
+  const route = makeRoute(sim, ["chicago", "rotterdam"]);
+  const info = sim.Game.addStopInfo(route.id, suggestion.city.id, route.stops.length);
+  assert.equal(info.ok, true, info.reason);
+  assert.equal(info.fee, suggestion.fee, "the number shown is the number charged");
+
+  assert.ok(suggestion.extra > 0);
+  assert.ok(Math.abs(suggestion.payback - suggestion.fee / suggestion.extra) < 1e-6);
+});
+
 test("every leg in a plan belongs to its own pair of stops", () => {
   const sim = loadGame();
   const stops = ["chicago", "rotterdam", "mumbai", "los-angeles", "seoul"];

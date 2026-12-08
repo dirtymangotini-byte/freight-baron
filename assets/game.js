@@ -1005,13 +1005,33 @@
     let best = null;
     for (const city of TOWNS) {
       if (city.id === fromId || city.id === toId) continue;
+      // Appended at the end of the loop, which is where the card's own Add puts it, and
+      // refused when nothing on the line would trade with it, exactly as addStopInfo does.
+      const connects =
+        flowBetween(toId, city.id) ||
+        flowBetween(city.id, toId) ||
+        flowBetween(city.id, fromId) ||
+        flowBetween(fromId, city.id);
+      if (!connects) continue;
+
       const plan = probe([fromId, toId, city.id]);
-      if (!plan || !(plan.rate > 0)) continue;
-      const gain = (plan.rate - basePlan.rate) / basePlan.rate;
-      if (!best || gain > best.gain) best = { city, rate: plan.rate, gain };
+      if (!plan) continue;
+      const extra = plan.rate - basePlan.rate;
+      if (!(extra > 0)) continue;
+
+      if (!best || extra > best.extra) {
+        const fee = Math.round((buildCost(toId, city.id) + buildCost(city.id, fromId)) * 0.5);
+        best = {
+          city,
+          rate: plan.rate,
+          extra,
+          gain: extra / basePlan.rate,
+          fee,
+          payback: fee / extra,
+        };
+      }
     }
-    // Only a stop that pays: the modal promises a gain, so it must never show a loss.
-    return best && best.gain > 0 ? best : null;
+    return best;
   }
 
   function addStop(routeId, cityId, position) {

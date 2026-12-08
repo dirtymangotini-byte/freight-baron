@@ -628,11 +628,7 @@
           ${legRateRow(info.out, outValue, roundTrip, "→")}
           ${legRateRow(info.back, backValue, roundTrip, "←")}
           <div class="row"><span>Per round trip</span><strong>${money(outValue + backValue)}</strong></div>
-          ${suggestion
-            ? `<div class="row"><span>Then add a stop</span><strong>${suggestion.city.name} · ${perSecond(
-                suggestion.rate
-              )} (+${Math.round(suggestion.gain * 100)}%)</strong></div>`
-            : ""}
+          ${suggestionRows(suggestion)}
           <div class="row"><span>Line survey</span><strong>${money(info.lineCost)}</strong></div>
           <div class="row"><span>First ${tier.name}</span><strong>${money(info.firstVehicle)}</strong></div>
           <div class="row"><span>Total</span><strong>${money(info.total)}</strong></div>
@@ -688,11 +684,7 @@
         ${legRateRow(info.out, outValue, info.cycle, "→")}
         ${legRateRow(info.back, backValue, info.cycle, "←")}
         <div class="row"><span>Per round trip</span><strong>${money(perRun)}</strong></div>
-        ${suggestion
-          ? `<div class="row"><span>Then add a stop</span><strong>${suggestion.city.name} · ${perSecond(
-              suggestion.rate
-            )} (+${Math.round(suggestion.gain * 100)}%)</strong></div>`
-          : ""}
+        ${suggestionRows(suggestion)}
         <div class="row"><span>Total cost</span><strong>${money(info.total)}</strong></div>
       </div>`;
 
@@ -777,6 +769,16 @@
     const cargo = flow ? `${cargoIcon(flow.cargo)} ${cargoName(flow.cargo)}` : "no cargo";
     const note = flow ? ` · ${ratingWord(flow.to)}` : "";
     return `<div class="row"><span>${arrow} ${cargo}${note}</span><strong>${perSecond(rate)}</strong></div>`;
+  }
+
+  // What the suggestion actually measures: one more load per cycle for one vehicle, and a
+  // survey the extra has to earn back. The row names the survey instead of hiding it.
+  function suggestionRows(suggestion) {
+    if (!suggestion) return "";
+    const payback = suggestion.payback > 86400 ? "over a day" : duration(suggestion.payback);
+    return `<div class="row"><span>Then add a stop</span><strong>${suggestion.city.name}</strong></div>
+        <div class="row"><span>Extra, one vehicle</span><strong>+${perSecond(suggestion.extra)}</strong></div>
+        <div class="row"><span>Survey ${money(suggestion.fee)}</span><strong>paid back in ${payback}</strong></div>`;
   }
 
   // The label is the plan: Game.fillInfo prices it, fillRoute buys exactly it.
