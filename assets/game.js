@@ -303,11 +303,13 @@
     if (!loaderCache) {
       loaderCache = new Map();
       for (const route of state.routes) {
-        const pairs = [[route.a, route.b], [route.b, route.a]];
-        for (const [from, to] of pairs) {
-          const flow = flowBetween(from, to);
-          if (!flow) continue;
-          const key = keyOf(from, flow.cargo);
+        const stops = stopsOf(route);
+        // Every stop on a loop loads for its own next accepting stop, so a milk run
+        // shares its producer's supply just as a paired lane does.
+        for (let index = 0; index < stops.length; index += 1) {
+          const pick = nextLoad(route, index);
+          if (!pick) continue;
+          const key = keyOf(stops[index], pick.cargo);
           loaderCache.set(key, (loaderCache.get(key) || 0) + route.vehicles.length);
         }
       }
@@ -380,6 +382,8 @@
       const backEst = back ? laneEstimate(back, tierIndex, km) : null;
       if (outEst) legs[0].cargo = out.cargo;
       if (backEst) legs[1].cargo = back.cargo;
+      legs[0].rate = outEst ? outEst.rate : 0;
+      legs[1].rate = backEst ? backEst.rate : 0;
       return {
         km: 2 * km,
         cycle: 2 * legSeconds(tierIndex, km) + CONFIG.loadWait,
@@ -393,12 +397,16 @@
     let legsDone = 0;
     let guard = 0;
     let index = 0;
+    const legValue = new Array(n).fill(0);
+    const legTime = new Array(n).fill(0);
     while (legsDone < n && guard < n * 2) {
       guard += 1;
       const pick = nextLoad(route, index);
       if (!pick) {
         const km = legKm(route, index);
-        time += legSeconds(tierIndex, km);
+        const seconds = legSeconds(tierIndex, km);
+        time += seconds;
+        legTime[index] += seconds;
         legs.splice(legsDone, 1, { from: stops[index], to: stops[(index + 1) % n], km, cargo: null });
         legsDone += 1;
         index = (index + 1) % n;
@@ -413,15 +421,18 @@
       for (let k = 0; k < pick.steps; k += 1) {
         const legIndex = (index + k) % n;
         const km = legKm(route, legIndex);
+        const seconds = legSeconds(tierIndex, km);
         hauled += km;
-        age += legSeconds(tierIndex, km);
+        age += seconds;
+        legTime[legIndex] += seconds;
         legs.splice(legsDone + k, 1, { from: stops[legIndex], to: stops[(legIndex + 1) % n], km, cargo: pick.cargo });
-        legsDone += 1;
       }
+      legsDone += pick.steps;
       time += waitFor + age;
+      legTime[index] += waitFor; // the wait belongs to the leg you waited on
 
       const destId = stops[pick.toIndex];
-      revenue +=
+      const haulRevenue =
         units *
         pricePerUnit(pick.cargo, hauled) *
         stationFactor(destId) *
@@ -432,7 +443,17 @@
         globalMultiplier() *
         boost *
         CONFIG.networkValueScale;
+      revenue += haulRevenue;
+      // Split a haul across the legs it rode by distance, so each row's rate is its own.
+      for (let k = 0; k < pick.steps && hauled > 0; k += 1) {
+        const legIndex = (index + k) % n;
+        legValue[legIndex] += (haulRevenue * legKm(route, legIndex)) / hauled;
+      }
       index = pick.toIndex;
+    }
+
+    for (let i = 0; i < n; i += 1) {
+      legs[i].rate = legTime[i] > 0 ? legValue[i] / legTime[i] : 0;
     }
 
     return { km: loopKm(route), cycle: time, rate: time > 0 ? revenue / time : 0, legs };
@@ -991,6 +1012,25 @@
       fee: info.fee,
       message: `${town(cityId).name} added to ${town(route.stops[0]).name} ↔ ${town(route.stops[1]).name}.`,
     };
+  }
+
+  function moveStop(routeId, from, to) {
+    const route = routeById(routeId);
+    if (!route) return { ok: false, message: "Line not found." };
+    const stops = stopsOf(route);
+    if (stops.length < 3) return { ok: false, message: "A two-stop line has only one order." };
+
+    // A position from the UI can be anything; clamp it into the loop rather than refuse.
+    const start = clamp(Math.trunc(Number(from) || 0), 0, stops.length - 1);
+    const end = clamp(Math.trunc(Number(to) || 0), 0, stops.length - 1);
+    if (start === end) return { ok: true, message: "Nothing to move." };
+
+    const nextStops = stops.slice();
+    const moved = nextStops.splice(start, 1)[0];
+    nextStops.splice(end, 0, moved);
+    remapStops(route, nextStops);
+    invalidateLoaders();
+    return { ok: true, message: `${town(moved) ? town(moved).name : moved} moved.` };
   }
 
   function removeStop(routeId, position) {
@@ -2005,5 +2045,7 @@
     addStopInfo,
     addStop,
     removeStop,
+    moveStop,
+    loadersFrom,
   };
 })(window);

@@ -423,6 +423,11 @@ Only after the gate passes.
 
 ### Task 2.1 — stop rows on the route card
 
+**Status:** done. `stopList()` renders a numbered row per stop with the cargo it loads, its
+station phrase, and its own projected rate from `routePlan().legs[index].rate`; rows carry
+`data-testid="stop-row"` and the arrow becomes `⟳` on a loop. Buttons are 44 px with no new
+breakpoint. Not visually checked — no browser in this workspace.
+
 Files: `assets/ui.js`, `assets/styles.css`, `tests/` (none — DOM is manual)
 
 1. `metaMarkup` renders one row per stop: city, the cargo it sends onward, its station factor as a
@@ -432,6 +437,11 @@ Files: `assets/ui.js`, `assets/styles.css`, `tests/` (none — DOM is manual)
 3. Manual: 1280×900, a 5-stop route, no overflow; 360 px, rows wrap without horizontal scroll.
 
 ### Task 2.2 — add a stop
+
+**Status:** done, with a plain `<select>` of the cities not already on the line instead of the map
+chooser: the chooser is built around picking two cities and would have needed a second mode, which
+is more machinery than a 28-city list needs. The fee is charged by `Game.addStop`; the control is
+disabled at `CONFIG.maxStops`.
 
 Files: `assets/ui.js`, `assets/game.js`, `tests/routing.test.js`
 
@@ -443,6 +453,12 @@ Files: `assets/ui.js`, `assets/game.js`, `tests/routing.test.js`
 
 ### Task 2.3 — reorder and remove
 
+**Status:** done. `moveStop(routeId, from, to)` splices and remaps, clamping positions the UI could
+never send; `removeStop` still refuses below two stops and refunds nothing. Card buttons are ↑ ↓ ✕,
+44 px, `aria-label`led. Two bugs found while wiring it: the leg cursor in `routePlan` advanced inside
+the leg loop, which mislabelled which leg carried which cargo, and `moveStop` first used
+`safeNumber(to, start)`, which turned a negative position into a no-op instead of clamping it.
+
 Files: `assets/ui.js`, `assets/game.js`, `tests/routing.test.js`
 
 1. Tests: `moveStop(routeId, from, to)` permutes without losing a vehicle's destination city;
@@ -451,6 +467,8 @@ Files: `assets/ui.js`, `assets/game.js`, `tests/routing.test.js`
 3. Tests pass; manual reorder on a 4-stop route.
 
 ### Task 2.4 — build-modal projection
+
+**Status:** not started.
 
 Files: `assets/ui.js`
 
@@ -505,9 +523,14 @@ already exist (`routing` / `stations` / `payment`), keep the IIFE-over-`state` s
 
 | Condition | Result | Value |
 | --- | --- | --- |
-| a — ≥3 of the first 12 use 3+ stops in a reordered order | **pass** | 4 with 3+ stops, 4 reordered |
-| b — Jaccard ≤ 0.80 | **pass** | 0.731 |
-| c — milestones within ±25 % | **pass, unneeded** | worst −14.5 % |
+| a — ≥3 of the first 12 use 3+ stops in a reordered order | **pass, tight** | 3 with 3+ stops, 3 reordered |
+| b — Jaccard ≤ 0.80 | **pass, tight** | 0.789 |
+| c — milestones within ±25 % | **pass, unneeded** | worst −11.6 % |
+
+The first run, before the loop-aware loader count, measured 4 / 4 / 0.731 / −14.5 %. Counting every
+stop's loaders made loops slightly less attractive to the bot — a loop now splits its producer's
+supply across more vehicles, which raises waits — so both (a) and (b) moved to the edge of the gate.
+No tuning was applied; this is the number the play session has to justify.
 
 - Opened: **348** routes two-city vs **261** stop-search.
 - The loops are five stops long and genuinely reordered: `chicago → rotterdam → mumbai →
@@ -546,6 +569,13 @@ already exist (`routing` / `stations` / `payment`), keep the IIFE-over-`state` s
   `addStopInfo` is pure, `addStop` charges once, `removeStop` remaps vehicle targets and drops a load
   whose destination is gone. Two bugs found: a departure at playtime 0 was treated as an unknown
   time and handed the decay floor, and a test's `__proto__` literal set a prototype instead of a key.
+- **Slice 2, Tasks 2.1–2.3** 2026-12-07 — 44 tests pass. `loadersFrom` now counts loaders stop by
+  stop, so a loop splits its producer's supply the way a paired lane does; the 2 h gate moved from
+  0.731 to 0.789 overlap and still passes. `routePlan` gained a per-leg `rate` (a haul's revenue split
+  across the legs it rode by distance, with the wait charged to the leg waited on) and a leg cursor
+  bug was fixed: the cursor advanced inside the leg loop, so ridden legs were labelled out of step.
+  `moveStop` added. UI: numbered stop rows with cargo, station phrase and rate; ↑ ↓ ✕ at 44 px; a
+  `<select>` plus Add for a new stop. Not visually checked — this workspace has no browser.
 - **Task 1.6b** added to the plan: the stop API belongs in the model slice, not the UI slice. The
   gate cannot run until the bot can add a stop, so leaving the API in Task 2.2 made the gate depend
   on the work it is supposed to gate.

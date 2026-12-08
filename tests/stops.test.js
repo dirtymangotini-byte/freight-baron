@@ -98,3 +98,71 @@ test("a two-stop line cannot lose a stop", () => {
   assert.equal(sim.Game.removeStop(route.id, 0).ok, false);
   assert.equal(route.stops.length, 2);
 });
+
+test("a loop shares its producer's supply with every vehicle on it", () => {
+  const sim = loadGame();
+  const route = makeRoute(sim, ["nairobi", "cairo", "rotterdam"]);
+  route.vehicles.push({ ...route.vehicles[0] });
+
+  const pick = sim.Game.nextLoad(route, 0);
+  const cargo = pick.cargo;
+  assert.ok(pick.toIndex > 0, "the first stop loads for somewhere later in the loop");
+
+  // Two vehicles on the loop both wait on nairobi's cargo, so its price is split in two.
+  assert.equal(sim.Game.loadersFrom("nairobi", cargo), 2);
+
+  const second = sim.Game.nextLoad(route, 1);
+  assert.equal(sim.Game.loadersFrom("cairo", second.cargo), 2, "every stop counts its own loaders");
+});
+
+test("a paired lane counts the same loaders as before the loop existed", () => {
+  const sim = loadGame();
+  const route = makeRoute(sim, ["rotterdam", "chicago"]);
+  route.vehicles.push({ ...route.vehicles[0] });
+
+  const pick = sim.Game.nextLoad(route, 0);
+  assert.equal(sim.Game.loadersFrom("rotterdam", pick.cargo), 2);
+});
+
+test("moveStop reorders the loop and keeps vehicles on their own cities", () => {
+  const sim = loadGame();
+  const route = makeRoute(sim, ["nairobi", "cairo", "rotterdam"]);
+  const vehicle = route.vehicles[0];
+  vehicle.stopIndex = 0;
+  vehicle.target = 1;
+
+  const result = sim.Game.moveStop(route.id, 0, 2);
+  assert.equal(result.ok, true, result.message);
+  assert.equal(route.stops.join(">"), "cairo>rotterdam>nairobi");
+  assert.equal(route.stops[vehicle.stopIndex], "nairobi", "the vehicle waits where it was");
+  assert.equal(route.stops[vehicle.target], "cairo", "and still heads for the city it chose");
+  assert.equal(route.a, "cairo");
+  assert.equal(route.b, "rotterdam");
+});
+
+test("every leg in a plan belongs to its own pair of stops", () => {
+  const sim = loadGame();
+  const stops = ["chicago", "rotterdam", "mumbai", "los-angeles", "seoul"];
+  const route = makeRoute(sim, stops);
+  const plan = sim.Game.routePlan(route, 0);
+
+  assert.equal(plan.legs.length, stops.length);
+  plan.legs.forEach((leg, index) => {
+    assert.equal(leg.from, stops[index]);
+    assert.equal(leg.to, stops[(index + 1) % stops.length]);
+    assert.ok(leg.km > 0);
+    assert.ok(Number.isFinite(leg.rate), "a row needs its own rate");
+  });
+  assert.ok(plan.legs.some((leg) => leg.cargo), "a loop labels the legs it rides");
+});
+
+test("moveStop refuses a pair and clamps nonsense positions", () => {
+  const sim = loadGame();
+  const pair = makeRoute(sim, ["rotterdam", "chicago"]);
+  assert.equal(sim.Game.moveStop(pair.id, 0, 1).ok, false);
+
+  const loop = makeRoute(sim, ["nairobi", "cairo", "rotterdam"]);
+  const result = sim.Game.moveStop(loop.id, 99, -4);
+  assert.equal(result.ok, true, result.message);
+  assert.equal(loop.stops.join(">"), "rotterdam>nairobi>cairo");
+});

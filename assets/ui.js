@@ -770,6 +770,59 @@
     }
   }
 
+  function ratingWord(cityId) {
+    const rating = Game.stationRating(cityId, Game.state.playtime);
+    if (rating >= 0.9) return "well served";
+    if (rating >= 0.7) return "steady";
+    if (rating >= 0.55) return "thin";
+    return "neglected";
+  }
+
+  // The stop list is the order. Each row says what that stop loads, where it goes, and
+  // how well the place is being served; the buttons edit the loop in place.
+  function stopList(route, info) {
+    const stops = Game.stopsOf(route);
+    const rows = stops.map((cityId, index) => {
+      const station = Game.town(cityId);
+      const pick = Game.nextLoad(route, index);
+      const leg = info.legs[index];
+      const cargo = pick
+        ? `${cargoIcon(pick.cargo)} ${cargoName(pick.cargo)} → ${Game.town(stops[pick.toIndex]).name}`
+        : "nothing to load";
+      const rating = Game.stationRating(cityId, Game.state.playtime).toFixed(2);
+      return `<li class="stop-row" data-testid="stop-row">
+        <span class="stop-index">${index + 1}</span>
+        <span class="stop-name">${station.name}<em>${cargo} · ${perSecond(leg ? leg.rate : 0)}</em></span>
+        <span class="stop-rating" title="Station rating ${rating}">${ratingWord(cityId)}</span>
+        <span class="stop-actions">
+          <button class="btn btn-small stop-btn" type="button" data-action="stop-up" data-route="${route.id}"
+            data-index="${index}" aria-label="Move ${station.name} earlier" ${index === 0 ? "disabled" : ""}>↑</button>
+          <button class="btn btn-small stop-btn" type="button" data-action="stop-down" data-route="${route.id}"
+            data-index="${index}" aria-label="Move ${station.name} later" ${index === stops.length - 1 ? "disabled" : ""}>↓</button>
+          <button class="btn btn-small btn-danger stop-btn" type="button" data-action="stop-remove" data-route="${route.id}"
+            data-index="${index}" aria-label="Remove ${station.name}" ${stops.length <= 2 ? "disabled" : ""}>✕</button>
+        </span>
+      </li>`;
+    });
+
+    const full = stops.length >= CONFIG.maxStops;
+    const options = TOWNS.filter((city) => !stops.includes(city.id))
+      .map((city) => `<option value="${city.id}">${city.name}</option>`)
+      .join("");
+
+    return `<div class="stop-list-wrap">
+      <ol class="stop-list">${rows.join("")}</ol>
+      <div class="stop-add">
+        <label class="stop-add-label" for="stop-add-${route.id}">Add stop</label>
+        <select class="stop-select" id="stop-add-${route.id}" data-stop-select="${route.id}" ${full ? "disabled" : ""}>
+          ${full ? '<option value="">Five stops is the limit</option>' : options}
+        </select>
+        <button class="btn btn-small" type="button" data-action="stop-add" data-route="${route.id}"
+          ${full ? "disabled" : ""}>Add</button>
+      </div>
+    </div>`;
+  }
+
   function routeCard(route) {
     const info = Game.routeInfo(route);
     if (!info) return "";
@@ -803,7 +856,7 @@
       <header>
         <div class="route-names">
           <span class="route-town">${a.name}</span>
-          <span class="route-arrow">↔</span>
+          <span class="route-arrow">${Game.stopsOf(route).length > 2 ? "⟳" : "↔"}</span>
           <span class="route-town">${b.name}</span>
         </div>
         <div class="route-rate"><span data-rate>${perSecond(info.rate)}</span></div>
@@ -824,6 +877,7 @@
         <span>${next === "loading" ? "loading" : `next ${next}`}</span>
       </div>
       <div class="route-vehicles">${chips}</div>
+      ${stopList(route, info)}
       <div class="route-actions">
         <button class="btn btn-primary btn-small" type="button" data-action="buy" data-route="${route.id}"
           ${!buy.affordable ? "disabled" : ""}>${buyLabel}</button>
@@ -1669,6 +1723,25 @@
       else if (button.dataset.action === "fill") fillRoute(routeId);
       else if (button.dataset.action === "refit") handleResult(Game.retrofitRoute(routeId), "light");
       else if (button.dataset.action === "close") confirmClose(routeId);
+      else if (button.dataset.action === "stop-up" || button.dataset.action === "stop-down") {
+        const index = Number(button.dataset.index);
+        const to = button.dataset.action === "stop-up" ? index - 1 : index + 1;
+        handleResult(Game.moveStop(routeId, index, to), "light");
+        renderNetwork();
+        syncNumbers();
+      } else if (button.dataset.action === "stop-remove") {
+        handleResult(Game.removeStop(routeId, Number(button.dataset.index)), "light");
+        renderNetwork();
+        syncNumbers();
+      } else if (button.dataset.action === "stop-add") {
+        const select = document.querySelector(`[data-stop-select="${routeId}"]`);
+        const route = Game.routeById(routeId);
+        if (select && select.value && route) {
+          handleResult(Game.addStop(routeId, select.value, Game.stopsOf(route).length), "light");
+          renderNetwork();
+          syncNumbers();
+        }
+      }
     });
 
     $("#panel-tech").addEventListener("click", (event) => {
