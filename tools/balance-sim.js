@@ -9,6 +9,8 @@
  *   node tools/balance-sim.js --hours=6             # longer run
  *   node tools/balance-sim.js --json                # machine-readable report
  *   node tools/balance-sim.js --dump-routes=f.json  # every route as it opens
+ *   node tools/balance-sim.js --legacy-margins      # old 1.5×/3×/4× spending margins
+ *   node tools/balance-sim.js --legacy-reserve      # old research reserve on top
  *
  * Tune CONFIG / TIERS / TECHS in assets/data.js and compare the numbers. A milestone
  * that never arrives, or income that stalls for tens of minutes, is a pacing bug.
@@ -59,6 +61,8 @@ function runSim(options = {}) {
   const seconds = Math.round(hours * 3600);
   const stopSearch = !!options.stopSearch;
   const researchShare = options.researchShare === undefined ? 0.5 : Number(options.researchShare);
+  const legacyMargins = !!options.legacyMargins;
+  const legacyReserve = !!options.legacyReserve;
 
   const sim = loadGame();
   const Game = sim.Game;
@@ -73,6 +77,8 @@ function runSim(options = {}) {
     seconds,
     stopSearch,
     researchShare,
+    legacyMargins,
+    legacyReserve,
     Game,
     state,
     milestones: new Map(),
@@ -126,8 +132,30 @@ function runSim(options = {}) {
     fleetBudget += earned * (1 - researchShare);
   }
 
-  function canSpend(cost) {
-    return cost > 0 ? fleetBudget >= cost && state.cash >= cost : false;
+  // Before 695e0af the bot would not spend until cash cleared a multiple of the price: a
+  // lane at 1.5×, a vehicle at 3×, a retrofit at 4×. Restoring those on top of the split
+  // (rather than instead of it) lets one run tell how much of the network size is the
+  // margins and how much the budget. Off by default, so the recorded gate is unchanged.
+  const LEGACY_MARGIN = { lane: 1.5, vehicle: 3, retrofit: 4 };
+
+  // The rest of the old policy: before buying anything the bot also kept back the next
+  // tech's price (1.15×) once cash passed 40 % of it. That reserve is what staggered the
+  // first lanes (lane 2 at 171 s, not 11 s), so it is a separate switch.
+  function nextTechReserve() {
+    if (!legacyReserve) return 0;
+    const next = Game.TECHS.find((tech) => {
+      const info = Game.techInfo(tech.id);
+      return info.ok && !info.owned && !info.lockedBy;
+    });
+    if (!next) return 0;
+    return state.cash > next.cost * 0.4 ? next.cost * 1.15 : 0;
+  }
+  let reserve = 0;
+
+  function canSpend(cost, margin = 1) {
+    if (!(cost > 0) || fleetBudget < cost) return false;
+    if (!legacyMargins && !legacyReserve) return state.cash >= cost;
+    return state.cash > cost * margin + reserve;
   }
 
   function spend(cost) {
@@ -168,7 +196,7 @@ function runSim(options = {}) {
     }
 
     if (!best) return false;
-    if (!canSpend(best.fee)) return false;
+    if (!canSpend(best.fee, LEGACY_MARGIN.lane)) return false;
 
     const result = Game.addStop(best.route.id, best.cityId, best.position);
     if (!result || !result.ok) return false;
@@ -180,6 +208,7 @@ function runSim(options = {}) {
   // Greedy bot: research, open every worthwhile lane, then stack vehicles on the best ones.
   function act() {
     collectIncome();
+    reserve = nextTechReserve();
 
     for (const tech of Game.TECHS) {
       const info = Game.techInfo(tech.id);
@@ -191,7 +220,7 @@ function runSim(options = {}) {
     }
 
     const opening = Game.bestOpening();
-    if (opening && opening.info.affordable && canSpend(opening.info.total)) {
+    if (opening && opening.info.affordable && canSpend(opening.info.total, LEGACY_MARGIN.lane)) {
       const built = Game.buildRoute(opening.info.a.id, opening.info.b.id);
       if (built.ok) {
         spend(opening.info.total);
@@ -204,13 +233,13 @@ function runSim(options = {}) {
     const routes = [...state.routes].sort((a, b) => Game.routeInfo(b).rate - Game.routeInfo(a).rate);
     for (const route of routes) {
       const retrofit = Game.retrofitInfo(route.id);
-      if (retrofit.needed && retrofit.affordable && canSpend(retrofit.cost)) {
+      if (retrofit.needed && retrofit.affordable && canSpend(retrofit.cost, LEGACY_MARGIN.retrofit)) {
         Game.retrofitRoute(route.id);
         spend(retrofit.cost);
         break;
       }
       const buy = Game.buyInfo(route.id);
-      if (buy.affordable && canSpend(buy.cost)) {
+      if (buy.affordable && canSpend(buy.cost, LEGACY_MARGIN.vehicle)) {
         Game.buyVehicle(route.id);
         spend(buy.cost);
         break;
@@ -265,6 +294,8 @@ function runSim(options = {}) {
     seconds,
     stopSearch,
     researchShare,
+    legacyMargins,
+    legacyReserve,
     Game,
     state,
     milestones,
@@ -283,6 +314,8 @@ function report(result) {
   return {
     hours: result.hours,
     researchShare: result.researchShare,
+    legacyMargins: result.legacyMargins,
+    legacyReserve: result.legacyReserve,
     ok: result.ok && Number.isFinite(result.state.cash) && Number.isFinite(result.state.lifetimeEarned),
     milestone: Object.fromEntries(result.milestones),
     cashAt,
@@ -308,7 +341,9 @@ function printHuman(result) {
 
   console.log(
     `Freight Baron balance sim — ${hours} simulated hours, ${Game.TOWNS.length} cities, ` +
-      `${Math.round((1 - result.researchShare) * 100)} % of income to fleet\n`
+      `${Math.round((1 - result.researchShare) * 100)} % of income to fleet` +
+      `${result.legacyMargins ? ", legacy 1.5×/3×/4× margins" : ""}` +
+      `${result.legacyReserve ? ", legacy research reserve" : ""}\n`
   );
   console.log("time      cash        income       lines  vehicles  fleet");
   for (const snap of snapshots) {
@@ -349,8 +384,15 @@ if (require.main === module) {
   const json = args.includes("--json");
   const dumpArg = args.find((arg) => arg.startsWith("--dump-routes="));
   const shareArg = args.find((arg) => arg.startsWith("--research-share="));
+  const legacyMargins = args.includes("--legacy-margins");
+  const legacyReserve = args.includes("--legacy-reserve");
 
-  const result = runSim({ hours, researchShare: shareArg ? Number(shareArg.split("=")[1]) : undefined });
+  const result = runSim({
+    hours,
+    researchShare: shareArg ? Number(shareArg.split("=")[1]) : undefined,
+    legacyMargins,
+    legacyReserve,
+  });
   if (!result.ok) {
     console.error(`data problems:\n  ${result.dataErrors.join("\n  ")}`);
     process.exit(1);

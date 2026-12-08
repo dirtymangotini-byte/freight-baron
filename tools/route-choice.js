@@ -11,6 +11,8 @@
  *   node tools/route-choice.js
  *   node tools/route-choice.js --hours=2 --json > tests/fixtures/gate-result.json
  *   node tools/route-choice.js --hours=2 --research-share=0.35   # spend the split as a lever
+ *   node tools/route-choice.js --hours=2 --legacy-margins       # old 1.5×/3×/4× margins too
+ *   node tools/route-choice.js --hours=2 --legacy-margins --legacy-reserve  # the whole old policy
  *
  * The stop search prices the five busiest routes, at most every 30 s, and only for a
  * projected gain of 10 % or more: pricing every city on every route every ten seconds
@@ -26,9 +28,11 @@ const hours = Number((args.find((arg) => arg.startsWith("--hours=")) || "").spli
 const json = args.includes("--json");
 const shareArg = args.find((arg) => arg.startsWith("--research-share="));
 const researchShare = shareArg ? Number(shareArg.split("=")[1]) : undefined;
+const legacyMargins = args.includes("--legacy-margins");
+const legacyReserve = args.includes("--legacy-reserve");
 
-const twoCity = runSim({ hours, stopSearch: false, researchShare });
-const search = runSim({ hours, stopSearch: true, researchShare });
+const twoCity = runSim({ hours, stopSearch: false, researchShare, legacyMargins, legacyReserve });
+const search = runSim({ hours, stopSearch: true, researchShare, legacyMargins, legacyReserve });
 
 for (const result of [twoCity, search]) {
   if (!result.ok) {
@@ -94,6 +98,8 @@ const report = {
   hours,
   scale: scale === undefined ? null : scale,
   researchShare: search.researchShare,
+  legacyMargins: search.legacyMargins,
+  legacyReserve: search.legacyReserve,
   supported,
   modes: {
     twoCity: { opened: paired.length, first12: first(paired) },
@@ -118,7 +124,9 @@ if (json) {
 } else {
   console.log(
     `Freight Baron route choice — ${hours} simulated hours, ` +
-      `${Math.round((1 - search.researchShare) * 100)} % of income to fleet\n`
+      `${Math.round((1 - search.researchShare) * 100)} % of income to fleet` +
+      `${legacyMargins ? ", legacy 1.5×/3×/4× margins" : ""}` +
+      `${legacyReserve ? ", legacy research reserve" : ""}\n`
   );
 
   for (const [title, routes] of [

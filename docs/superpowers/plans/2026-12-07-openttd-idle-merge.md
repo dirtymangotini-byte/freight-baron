@@ -696,8 +696,11 @@ income freezes the fleet, and one that does not is outrun by the same `3 ×` rul
 
 - (a) is the same three five-stop loops at both horizons. (b) is no longer saturated at six hours:
   the budgeted bot opens tens of routes rather than all 378, so the two networks are still scarce and
-  0.492 means what it says. (How much of that shrink is the split and how much is the spending
-  margins the same commit removed is measured below; it is mostly the margins.)
+  0.492 means what it says. (How much of that shrink is the split and how much the spending margins
+  and research reserve the same commit also removed is measured in **Margin attribution** below:
+  at `0.5` the margins recover 10 of the 319 routes, so the split is most of it — the earlier
+  "mostly the margins" reading came from comparing share `0` against the old bot and is corrected
+  there.)
 - (c) stays inside the gate at both horizons. The 6 h worst case is the newest transport
   (`fleet: Fusion Hauler`, −22.1 %); every milestone from `tech: Just-in-Time Logistics` to
   `tech: Network Automation` is within 16 %.
@@ -733,18 +736,55 @@ now takes `--research-share=` so the split can be turned without editing the fil
   recorded 2 h gate is a property of the split as well as of the stop list, since the same bot with
   the same game data fails (a) at 0.35 and (c) at the boundary at 0.65.
 
+**Margin attribution, 2 h** — 2026-12-08. `695e0af` made two spending changes, not one: it replaced
+the old `1.5×` lane / `3×` vehicle / `4×` retrofit margins with `canSpend()`, and it replaced the old
+research reserve (the next tech's price `× 1.15` held back once cash passed 40 % of it) with the
+income split. Both are now switches — `--legacy-margins` and `--legacy-reserve`, off by default —
+and each of the four cells below is one detached `node tools/route-choice.js --hours=2 --json` run.
+With both on at `--research-share=0` the bot reproduces the pre-commit run exactly: **348 / 281**
+routes, (a) 3 / 3, (b) 0.789, (c) −11.6 %. That is the check that the flags restore the old policy
+and not an approximation of it.
+
+| Spending policy | share `0` | share `0.5` (the shipped setting) |
+| --- | --- | --- |
+| margins + reserve (pre-`695e0af`) | 348 / 281 · (a) 3/3 · (b) 0.789 · (c) −11.6 % | 51 / 52 · (a) 3/3 · (b) 0.384 · (c) +2.4 % |
+| margins only | 253 / 270 · (a) 0/0 · (b) 0.858 · (c) +34.2 % | 39 / 52 · (a) 4/4 · (b) 0.358 · (c) −15.4 % |
+| neither (recorded bot) | 53 / 53 | 29 / 41 · (a) 3/3 · (b) 0.373 · (c) −18.9 % |
+
+- **At `0.5` — the setting that ships — the margins are almost irrelevant: 29 → 39 routes.** Cash
+  thresholds stop binding once the split is on, because the fleet budget (half of income) is what
+  limits spending, and cash is free to pile up for technology. The margins recover 10 of the 319
+  routes the old bot lost. The whole old policy at `0.5` gives **51** routes, so margins + reserve
+  together are worth 22.
+- **With the split off, the two changes trade places.** Margins alone take 53 → 253 (+200), and the
+  reserve takes 253 → 348 (+95). The reserve is not a rounding error: it blocks vehicle purchases
+  early (`cash > 3 × price + reserve`), so the bot banks instead of stacking vehicles, and the banked
+  cash goes into cheap lanes. The first visible symptom is lane 2 at 171 s under the old policy
+  against 11 s with the margins alone, and `10 lines` at 18 m against 3 m.
+- **So the fall from 348 to 29 is not the margins.** 348 → 253 is the reserve, 253 → 39 is the split
+  (at the margins' strongest), and the margins are the 10 routes between 29 and 39. Read as one
+  chain: reserve −95, split −214, margins −10, with 319 = 95 + 214 + 10. The order is a convention —
+  the terms interact — but every cell is measured, and the split is the term that does not move.
+- **The recorded gate is not an artefact of dropping the margins.** Restoring them at `0.5` passes
+  all three conditions and improves (c) from −18.9 % to −15.4 %; restoring the whole old policy
+  passes with pacing almost untouched (3 / 3, 0.384, **+2.4 %** worst, `tech: Network Automation`).
+  (b) barely moves — 0.373 recorded, 0.358 with margins, 0.384 with the whole old policy — so the
+  divergence is not bought by the margins either way.
+
 **Fresh-eyes review of the research-budget commit** — 2026-12-08, reading `695e0af` and probing it
-with `researchShare = 0`.
+with `researchShare = 0`. Finding 1 was re-measured the same day and corrected; the rest stand.
 
 1. **The commit changes the spending policy, not only the research budget.** `5a3db2b` bought a
    lane only when `cash > total × 1.5`, a retrofit at `× 4` and a vehicle at `× 3`; `695e0af`
    replaced all three margins with `canSpend(cost)`, i.e. `cash ≥ cost`. That is what pins cash near
    zero (2 h at `researchShare = 0`: `$50`–`$2.2K` at every checkpoint) and leaves lanes unaffordable.
    Measured: at `--research-share=0` — no research spending at all — the bot opens **53** routes
-   against the margin bot's **348**. So the fall from 348 to 29 is mostly the removed margins, and the
-   6 h claim that the budget explains the small network needs that correction. The useful follow-up
-   is one run with the margins restored behind a flag, at `0.5`, to attribute (a) and (b) properly;
-   it was not run here because it is a new policy variant, not a check of this one.
+   against the old bot's **348**, which is what this finding first reported as "mostly the margins".
+   **Corrected 2026-12-08 (`Margin attribution` above): that comparison missed two things.** The 348
+   also depends on the research reserve the same commit removed (253 with margins alone, 348 with
+   both), and at `0.5` the margins are worth only 29 → 39 routes, because the split — not cash — is
+   the binding constraint. The margins are a real behaviour change and worth a switch, but they are
+   the smallest term in the 348 → 29 fall; the split is the largest.
 2. **The split is one-sided, so the fleet's real share is ≤ `1 − researchShare`.** Only fleet
    purchases debit `fleetBudget`; technology is bought from raw `state.cash` with no budget of its
    own. `canSpend()` also needs `cash ≥ cost`, so budget credits the bot cannot cash in accumulate
@@ -766,11 +806,21 @@ No behaviour was changed by this review; findings 1–5 are recorded for the nex
 
 ## Verification log
 
+- **Margin and reserve attribution, 2 h** 2026-12-08 — `tools/balance-sim.js` gained
+  `--legacy-margins` (1.5× lane / 3× vehicle / 4× retrofit / 1.5× stop, all off by default) and
+  `--legacy-reserve`, both passed through `tools/route-choice.js` and reported in the JSON. The
+  default gate is unchanged: 29 / 41, 3 / 3, 0.373, −18.9 %. With both switches at share `0` the run
+  reproduces the pre-commit gate exactly (348 / 281, 3 / 3, 0.789, −11.6 %), which validates the
+  switches. At `0.5`: margins 39 / 52 (4 / 4, 0.358, −15.4 %), margins + reserve 51 / 52 (3 / 3,
+  0.384, +2.4 %). No tuning; `researchShare` and `networkValueScale` stay `0.5` and `1`. 46 tests
+  pass.
 - **Split sensitivity and review, 2 h** 2026-12-08 — `tools/route-choice.js` gained
   `--research-share=` (passed to both modes, printed in the header). 0.35: (a) 0/0, 0.594, −4.3 %,
   52 / 58 routes, 0 stop additions in the dump. 0.50: 3 / 3, 0.373, −18.9 %, 29 / 41. 0.65: 5 / 5,
-  0.111, −24.995 %, 13 / 27. `--research-share=0` opened 53 routes against the margin bot's 348, so
-  the network shrink is mostly the spending margins, not the split. 46 tests pass.
+  0.111, −24.995 %, 13 / 27. `--research-share=0` opened 53 routes against the old bot's 348, which
+  this entry read as "mostly the spending margins, not the split"; **corrected 2026-12-08** — see
+  `Margin attribution`, where the reserve accounts for most of that gap and the split, not the
+  margins, is the largest term at `0.5`. 46 tests pass.
 - **Research-budget bot, 2 h and 6 h** 2026-12-08 — `tools/balance-sim.js` now splits income
   (`researchShare = 0.5`) instead of reserving a threshold, because a threshold could not reach a
   tech priced above a few vehicles. 46 tests pass. 2 h gate: 3 / 3, 0.373, worst −18.9 %; 6 h gate:
