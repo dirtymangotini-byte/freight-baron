@@ -28,6 +28,9 @@ const hours = Number((args.find((arg) => arg.startsWith("--hours=")) || "").spli
 const json = args.includes("--json");
 const shareArg = args.find((arg) => arg.startsWith("--research-share="));
 const researchShare = shareArg ? Number(shareArg.split("=")[1]) : undefined;
+if (researchShare !== undefined && !Number.isFinite(researchShare)) {
+  console.error(`warning: ${shareArg} is not a number; using the default 0.5 share`);
+}
 const legacyMargins = args.includes("--legacy-margins");
 const legacyReserve = args.includes("--legacy-reserve");
 
@@ -93,6 +96,9 @@ for (const [id, at] of twoCity.milestones) {
   if (Math.abs(pct) > maxAbs) maxAbs = Math.abs(pct);
 }
 
+// Left unspent when the run ends: near zero means the fleet budget was the binding constraint.
+const budget = (result) => Math.round(result.fleetBudget * 100) / 100;
+
 const scale = search.Game.CONFIG.networkValueScale;
 const report = {
   hours,
@@ -102,8 +108,8 @@ const report = {
   legacyReserve: search.legacyReserve,
   supported,
   modes: {
-    twoCity: { opened: paired.length, first12: first(paired) },
-    stopSearch: { opened: composed.length, first12: first(composed) },
+    twoCity: { opened: paired.length, fleetBudget: budget(twoCity), first12: first(paired) },
+    stopSearch: { opened: composed.length, fleetBudget: budget(search), first12: first(composed) },
   },
   divergence: { multiStop, reordered, jaccard: Math.round(overlap * 1000) / 1000 },
   clocks: { maxAbsPct: Math.round(maxAbs * 10) / 10, deltas: clockDeltas },

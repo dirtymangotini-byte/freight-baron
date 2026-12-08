@@ -60,7 +60,10 @@ function runSim(options = {}) {
   const hours = Number(options.hours) || 2;
   const seconds = Math.round(hours * 3600);
   const stopSearch = !!options.stopSearch;
-  const researchShare = options.researchShare === undefined ? 0.5 : Number(options.researchShare);
+  // A typo used to give NaN, which makes canSpend() false for the whole run and reports a
+  // clean-looking 0-route simulation. Clamp to a share that can actually be spent.
+  const rawShare = options.researchShare === undefined ? 0.5 : Number(options.researchShare);
+  const researchShare = Number.isFinite(rawShare) ? Math.min(1, Math.max(0, rawShare)) : 0.5;
   const legacyMargins = !!options.legacyMargins;
   const legacyReserve = !!options.legacyReserve;
 
@@ -79,6 +82,7 @@ function runSim(options = {}) {
     researchShare,
     legacyMargins,
     legacyReserve,
+    fleetBudget: state.cash,
     Game,
     state,
     milestones: new Map(),
@@ -124,11 +128,13 @@ function runSim(options = {}) {
   // still built. A threshold on top of the bank (the old reserve) cannot do this: a
   // reserve that grows with income freezes the fleet, and one that does not is outrun.
   let fleetBudget = state.cash;
-  let earnedAtAct = state.totalEarned;
+  // lifetimeEarned, not totalEarned: prestige resets totalEarned to 0, which would freeze the
+  // budget until the new run passed the old high-water mark. Every income path credits both.
+  let earnedAtAct = state.lifetimeEarned;
 
   function collectIncome() {
-    const earned = Math.max(0, state.totalEarned - earnedAtAct);
-    earnedAtAct = state.totalEarned;
+    const earned = Math.max(0, state.lifetimeEarned - earnedAtAct);
+    earnedAtAct = state.lifetimeEarned;
     fleetBudget += earned * (1 - researchShare);
   }
 
@@ -296,6 +302,7 @@ function runSim(options = {}) {
     researchShare,
     legacyMargins,
     legacyReserve,
+    fleetBudget,
     Game,
     state,
     milestones,
@@ -316,6 +323,7 @@ function report(result) {
     researchShare: result.researchShare,
     legacyMargins: result.legacyMargins,
     legacyReserve: result.legacyReserve,
+    fleetBudget: Math.round(result.fleetBudget * 100) / 100,
     ok: result.ok && Number.isFinite(result.state.cash) && Number.isFinite(result.state.lifetimeEarned),
     milestone: Object.fromEntries(result.milestones),
     cashAt,
@@ -384,15 +392,14 @@ if (require.main === module) {
   const json = args.includes("--json");
   const dumpArg = args.find((arg) => arg.startsWith("--dump-routes="));
   const shareArg = args.find((arg) => arg.startsWith("--research-share="));
+  const shareValue = shareArg ? Number(shareArg.split("=")[1]) : undefined;
+  if (shareValue !== undefined && !Number.isFinite(shareValue)) {
+    console.error(`warning: ${shareArg} is not a number; using the default 0.5 share`);
+  }
   const legacyMargins = args.includes("--legacy-margins");
   const legacyReserve = args.includes("--legacy-reserve");
 
-  const result = runSim({
-    hours,
-    researchShare: shareArg ? Number(shareArg.split("=")[1]) : undefined,
-    legacyMargins,
-    legacyReserve,
-  });
+  const result = runSim({ hours, researchShare: shareValue, legacyMargins, legacyReserve });
   if (!result.ok) {
     console.error(`data problems:\n  ${result.dataErrors.join("\n  ")}`);
     process.exit(1);

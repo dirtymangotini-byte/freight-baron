@@ -796,16 +796,32 @@ with `researchShare = 0`. Finding 1 was re-measured the same day and corrected; 
    `0`, so `Math.max(0, …)` stops collecting income until the new run passes the old high-water
    mark — the fleet budget would freeze after a prestige. `state.lifetimeEarned` is prestige-proof
    and identical otherwise. No effect on any recorded run: the bot never prestiges.
+   **Fixed 2026-12-08:** the bot reads `state.lifetimeEarned` (every income path credits both, so the
+   2 h gate is unchanged).
 4. **Silent `NaN`.** `--research-share=abc` gives `NaN`, so `canSpend()` is false forever and the run
    reports a clean 0-route simulation. Clamp or reject the value (0…1).
+   **Fixed 2026-12-08:** `runSim` clamps the share to 0…1 (`--research-share=2` → `1`,
+   `=-3` → `0`), a non-numeric value warns on stderr and falls back to `0.5`, and the report prints
+   the share it actually used.
 5. **Auditability.** The JSON carries `researchShare` but not the budget left unspent, so a report
    cannot show whether the budget or cash was binding. One extra field (`fleetBudget`) in `report()`
    would make runs 1 and 2 checkable from the artefact instead of by re-reading the code.
+   **Fixed 2026-12-08:** `report()` carries `fleetBudget` (rounded like `cashAt`), and both gate modes
+   carry it per mode, since the two bots spend different budgets.
 
-No behaviour was changed by this review; findings 1–5 are recorded for the next slice.
+The review itself changed no behaviour. Findings 3–5 were applied on 2026-12-08 (see the
+**Fixed** notes); finding 2 (a symmetric tech budget) is still open and would change the bot, so it
+waits for a slice of its own; finding 1 was corrected by measurement in **Margin attribution**.
 
 ## Verification log
 
+- **Review findings 3–5, 2 h** 2026-12-08 — income is read from `state.lifetimeEarned` (prestige-proof;
+  every income path credits it alongside `totalEarned`), `researchShare` is clamped to 0…1 with a
+  stderr warning and a `0.5` fallback for a non-numeric argument, and `fleetBudget` is in `report()`
+  and in both gate modes. The 2 h gate is **unchanged**: 29 / 41 routes, (a) 3 / 3, (b) 0.373,
+  (c) −18.9 % (`20 lines`), and its JSON is identical to the pre-change run apart from the added
+  field. Clamp probe: `abc` → `0.5` with a warning, `2` → `1`, `-3` → `0`, `0.35` → `0.35`.
+  46 tests pass.
 - **Margin and reserve attribution, 2 h** 2026-12-08 — `tools/balance-sim.js` gained
   `--legacy-margins` (1.5× lane / 3× vehicle / 4× retrofit / 1.5× stop, all off by default) and
   `--legacy-reserve`, both passed through `tools/route-choice.js` and reported in the JSON. The
