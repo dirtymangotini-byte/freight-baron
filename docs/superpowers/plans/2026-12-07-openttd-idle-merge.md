@@ -713,6 +713,8 @@ income freezes the fleet, and one that does not is outrun by the same `3 ×` rul
   un-prestiged run credits `totalEarned` and `lifetimeEarned` identically, and the share clamp only
   touches a bad argument — but it is measured, not assumed, and it means findings 3–5 left the 6 h
   gate where it was as well as the 2 h one.
+- **These rows describe the bot before finding 2.** The symmetric-budget block immediately below is
+  `HEAD` and does not reproduce (c) at 6 h.
 - **The 6 h margin is thin and worth watching.** −22.1 % is 2.9 pp inside ±25 %, and the next four
   clocks are `tech: Fusion Drive` −22.0 %, `40 lines` −21.7 %, `tech: Orbital Launch` −20.9 % and
   `fleet: Orbital Freighter` −20.7 %: the late game sits in a band just under the limit, so any
@@ -722,6 +724,43 @@ income freezes the fleet, and one that does not is outrun by the same `3 ×` rul
 - This is a re-measurement, not a new gate: the mechanic and `networkValueScale = 1` are unchanged,
   and the Task 1.7 decision stands — now measured with a bot that reaches the late game instead of
   one that cannot.
+
+**Symmetric research budget (review finding 2), 2 h and 6 h** — 2026-12-08, `783abc4` plus the change.
+Technology must now be paid out of a `researchBudget` fed by `researchShare` of income, mirroring
+`fleetBudget`; both budgets still pay from `state.cash`, and the old `1.15 ×` cash margin on research
+is kept (dropping it is variant A below). One detached gate per horizon.
+
+| Condition | 2 h before → after | 6 h before → after |
+| --- | --- | --- |
+| a — 3+ stops in a reordered order | 3 / 3 → 3 / 3 | 3 / 3 → 3 / 3 |
+| b — Jaccard ≤ 0.80 | 0.373 → 0.362 | 0.492 → 0.530 |
+| c — milestones within ±25 % | −18.9 % → −17.6 % (`20 lines`) | −22.1 % → **fails +141.9 %** (`first subsidy won`) |
+| routes opened, two-city / stop-search | 29 / 41 → 35 / 44 | 87 / 104 → 95 / 107 |
+
+- **Something moved at both horizons.** (a) is unchanged and (b) drifts up, but (c) improves at 2 h and
+  **fails at 6 h on a single clock**: `first subsidy won` +141.9 %, i.e. the stop-search bot's first
+  subsidy lands 2.42× later. Every other 6 h clock is inside 17.6 % (`20 lines` −17.6, `40 lines`
+  −16.3, `fleet: Fusion Hauler` −15.4). Before the change that clock read 0.0 % — both bots won at the
+  same second — so this is the change, not noise: the sim is deterministic (no `Math.random` in
+  `assets/game.js`, and the pre-commit bot still reproduces 348 / 281 exactly).
+- **A budget-only change can do one thing: postpone a technology.** The cash margin is unchanged, so
+  the budget is an extra condition and can never bring a purchase forward. It postpones them early,
+  because `researchBudget` starts at 0 while cash starts at `startingCash`: `Road Haulage` 1 s → 81 s,
+  then every tech 40–150 s later through 2 h (`Rail Freight` 121 → 201 s, `Air Cargo` 2011 → 2151 s).
+  The cash technology no longer takes is spent on lanes instead — 35 two-city routes against 29, and
+  `20 lines` 5401 s → 4441 s. By 6 h both bots are 8 lanes ahead, which is what moves the subsidy
+  clock.
+- **Neither budget is exhausted, so the split is not what limits them.** Unspent at 2 h: fleet 44,613 /
+  research 636,362; at 6 h: fleet 193,634 / research 9,489,314 (two-city). Research piles up because
+  technology is cash-limited, not budget-limited; the budget's only live effect is the early delay.
+- **This change is on `HEAD` and the 6 h gate is red on (c).** It was applied and measured because it
+  was asked for, not because it passes: the 6 h (c) result is the decision instrument. Either revert
+  to `783abc4`'s bot (the one every other recorded gate describes) or keep the symmetric budgets and
+  re-open the 6 h (c) decision with the subsidy clock explained. No tuning was applied.
+- **Variant A, rejected.** Dropping the shared `1.15 ×` cash margin at the same time (the "the split
+  replaces it" reading, which was never part of finding 2) is worse at both horizons — 2 h: 29 / 40
+  routes, (a) **2 / 2**, 0.327, −14.8 %; 6 h: 81 / 97, (a) **2 / 2**, 0.534, −26.1 % (`40 lines`). It
+  fails (a) at both horizons and (c) at 6 h, so the margin stays.
 
 **Split sensitivity, 2 h** — 2026-12-08, `networkValueScale = 1`, one detached command per share:
 `node tools/route-choice.js --hours=2 --json --research-share=0.35` (and `0.65`). The gate command
@@ -823,6 +862,9 @@ with `researchShare = 0`. Finding 1 was re-measured the same day and corrected; 
    would make runs 1 and 2 checkable from the artefact instead of by re-reading the code.
    **Fixed 2026-12-08:** `report()` carries `fleetBudget` (rounded like `cashAt`), and both gate modes
    carry it per mode, since the two bots spend different budgets.
+   **Applied 2026-12-08:** technology draws on a `researchBudget` fed by `researchShare`, mirroring the
+   fleet side, with the `1.15 ×` cash margin kept. Measured in **Symmetric research budget**: 2 h stays
+   green (3 / 3, 0.362, −17.6 %), 6 h fails (c) at +141.9 % on `first subsidy won`.
 
 The review itself changed no behaviour. Findings 3–5 were applied on 2026-12-08 (see the
 **Fixed** notes); finding 2 (a symmetric tech budget) is still open and would change the bot, so it
@@ -830,6 +872,13 @@ waits for a slice of its own; finding 1 was corrected by measurement in **Margin
 
 ## Verification log
 
+- **Symmetric research budget, 2 h and 6 h** 2026-12-08 — `tools/balance-sim.js` gives research its own
+  `researchBudget` out of `researchShare`, reports it beside `fleetBudget`, and keeps the `1.15 ×` cash
+  margin; the legacy switches still buy technology from cash so their 348 / 281 reproduction holds
+  (re-checked). 2 h: 35 / 44 routes, (a) 3 / 3, (b) 0.362, (c) −17.6 %. 6 h: 95 / 107 routes,
+  (a) 3 / 3, (b) 0.530, (c) **fails +141.9 %** (`first subsidy won`; every other clock within 17.6 %).
+  Variant A (margin dropped too) rejected: 2 h 29 / 40 with (a) 2 / 2; 6 h 81 / 97 with (a) 2 / 2 and
+  (c) −26.1 %. No tuning. 46 tests pass.
 - **6 h gate re-run** 2026-12-08 — `node tools/route-choice.js --hours=6 --json` (12 min) on
   `783abc4`: 87 / 104 routes, (a) 3 / 3, (b) 0.492, (c) −22.1 % (`fleet: Fusion Hauler`). Identical to
   the recorded 6 h gate and to its three loop stop lists; no condition, clock or route count moved.
