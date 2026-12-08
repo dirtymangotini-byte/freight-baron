@@ -408,8 +408,16 @@ behind a tuning change. Two blocks of numbers, in this order, both kept.
    decision difference, so it must never be allowed to stand in for one — report that the mechanic
    does not pay and the plan stops here.
 3. **Tuned.** Only once (a) and (b) pass, set `CONFIG.networkValueScale` — one knob — so the 2 h
-   milestone clocks land within ±25 % of `balance-baseline.json` (condition (c): a better game, not a
-   slower one). Do not touch `haulKm`, `TIERS` or `TECHS`. Rerun the same command and keep the
+   milestone clocks land within ±25 % (condition (c): a better game, not a slower one). (c) is a
+   comparison **between the two bots in the same run**, not against a fixture: for every milestone
+   both modes reach — `first line`, the `$` cash and earned thresholds, `10 / 20 / 40 lines`,
+   `first subsidy won`, `a city at +25%`, each `tech: …` and each `fleet: …` — `route-choice.js`
+   computes `(stop-search − two-city) / two-city`, prints the signed delta, and passes (c) when the
+   largest absolute delta is ≤ 25 %. A clock only one mode reaches is dropped from (c) entirely, not
+   failed; a negative delta means the stop-search bot gets there sooner. `balance-baseline.json`
+   plays no part in (c) — it is the old-bot parity reference for `tools/headless.js` — so the
+   two-city column is the moving baseline and moves with every bot change.
+   Do not touch `haulKm`, `TIERS` or `TECHS`. Rerun the same command and keep the
    `tuned` block beside the untuned one in `gate-result.json`. If (c) already passes untuned, leave
    the knob at `1` and say so — tuning for its own sake is churn.
 4. Paste both blocks into "Gate result" below with the date and the chosen scale, then commit.
@@ -606,6 +614,10 @@ already exist (`routing` / `stations` / `payment`), keep the IIFE-over-`state` s
 **Task 1.7, untuned** — 2026-12-07, `networkValueScale = 1`,
 `node tools/route-choice.js --hours=2 --json`.
 
+Every "milestones within ±25 %" row below is that same-run comparison of the stop-search bot against
+the two-city bot, per the definition in Task 1.7 step 3 — never a comparison with
+`balance-baseline.json`.
+
 | Condition | Result | Value |
 | --- | --- | --- |
 | a — ≥3 of the first 12 use 3+ stops in a reordered order | **pass, tight** | 3 with 3+ stops, 3 reordered |
@@ -801,9 +813,10 @@ question is whether `first subsidy won` (+141.9 %) belongs in (c), the ±25 % pa
   stop-search bot wins none, so `route-choice.js` drops the pair and (c) never sees it), 0.0 % at 6 h
   on `783abc4`, +141.9 % at 6 h on `d220cd8`, 0.0 % at 6 h for variant A. A ±25 % band around three
   events in six hours flips on one 210 s re-roll.
-- **Its absolute value moves too.** The reference (c) names, `tests/fixtures/balance-baseline.json`,
+- **Its absolute value moves too, and (c) cannot see that.** `tests/fixtures/balance-baseline.json`
   has `first subsidy won` at 421 s; today's unmodified bot wins its first at 4,441 s, 10.5× later,
-  and no gate flagged it, because the gate compares the two modes rather than the fixture.
+  and no gate flagged it, because (c) compares the two modes with each other within one run and
+  never with the fixture.
 - **Verdict: not a fair part of (c), so finding 2 is reverted.** The subsidy clock stays in the JSON
   as a diagnostic — `subsidies` won is the robust half of it — but the chosen bot is `783abc4`'s,
   whose 6 h gate is the recorded 87 / 104 · 3 / 3 · 0.492 · −22.1 %.
@@ -920,6 +933,14 @@ The review itself changed no behaviour. Findings 3–5 were applied on 2026-12-0
 behaviour from the review remains; finding 1 was corrected by measurement in **Margin attribution**.
 
 ## Verification log
+
+- **(c) wording corrected** 2026-12-08 — Task 1.7 step 3 said (c) held the clocks "within ±25 % of
+  `balance-baseline.json`", which the gate does not do: `route-choice.js` compares the stop-search
+  bot with the two-city bot of the same run, per clock, as `(stop-search − two-city) / two-city`,
+  and the fixture is never read. The step now names that comparison, the milestone set, the sign
+  convention, and the drop rule for a clock only one mode reaches; a note under **Gate result**
+  says the rows below use it, and the subsidy-audit bullet that called the fixture "the reference
+  (c) names" now says (c) cannot see absolute movement at all. Documentation only.
 
 - **Subsidy clock audit and the finding-2 revert** 2026-12-08 — verdict that `first subsidy won` is not a
   fair part of (c) (see **Subsidy clock audit**): on `d220cd8` at 6 h the two bots win the same three
