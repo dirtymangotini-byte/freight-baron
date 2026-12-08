@@ -930,6 +930,16 @@
     return plan ? plan.rate * Math.max(1, route.vehicles.length) : 0;
   }
 
+  // A stop is worth pricing only if something on the line trades with it either way.
+  function stopConnects(before, cityId, after) {
+    return Boolean(
+      flowBetween(before, cityId) ||
+        flowBetween(cityId, before) ||
+        flowBetween(cityId, after) ||
+        flowBetween(after, cityId)
+    );
+  }
+
   function addStopInfo(routeId, cityId, position) {
     const route = routeById(routeId);
     if (!route) return { ok: false, reason: "Line not found." };
@@ -946,12 +956,9 @@
 
     const before = stops[(pos - 1 + stops.length) % stops.length];
     const after = stops[pos % stops.length];
-    const connects =
-      flowBetween(before, cityId) ||
-      flowBetween(cityId, before) ||
-      flowBetween(cityId, after) ||
-      flowBetween(after, cityId);
-    if (!connects) return { ok: false, reason: "Nothing on that line would trade with this city." };
+    if (!stopConnects(before, cityId, after)) {
+      return { ok: false, reason: "Nothing on that line would trade with this city." };
+    }
 
     const fee = Math.round((buildCost(before, cityId) + buildCost(cityId, after)) * 0.5);
     return {
@@ -1007,12 +1014,7 @@
       if (city.id === fromId || city.id === toId) continue;
       // Appended at the end of the loop, which is where the card's own Add puts it, and
       // refused when nothing on the line would trade with it, exactly as addStopInfo does.
-      const connects =
-        flowBetween(toId, city.id) ||
-        flowBetween(city.id, toId) ||
-        flowBetween(city.id, fromId) ||
-        flowBetween(fromId, city.id);
-      if (!connects) continue;
+      if (!stopConnects(toId, city.id, fromId)) continue;
 
       const plan = probe([fromId, toId, city.id]);
       if (!plan) continue;
@@ -1021,14 +1023,7 @@
 
       if (!best || extra > best.extra) {
         const fee = Math.round((buildCost(toId, city.id) + buildCost(city.id, fromId)) * 0.5);
-        best = {
-          city,
-          rate: plan.rate,
-          extra,
-          gain: extra / basePlan.rate,
-          fee,
-          payback: fee / extra,
-        };
+        best = { city, extra, fee, payback: fee / extra };
       }
     }
     return best;

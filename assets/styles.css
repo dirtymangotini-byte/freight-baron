@@ -680,6 +680,17 @@ button {
   white-space: nowrap;
 }
 
+.stop-add-note {
+  margin: 5px 0 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.stop-add-bad {
+  color: #e08585;
+}
+
 .stop-select {
   flex: 1;
   min-width: 0;

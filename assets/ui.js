@@ -585,7 +585,7 @@
 
   /* ------------------------------------------------------- build dialog */
 
-  function flowRow(label, flow, est, arrow) {
+  function flowRow(label, flow, est, arrow, rate) {
     if (!flow) return `<div class="row"><span>${label}</span><strong class="muted">No cargo</strong></div>`;
     const rival = flow.share > 0.05
       ? ` · <span class="rival-tag" style="color:${flow.rival.color}">${flow.rival.name} ${Math.round(
@@ -595,9 +595,10 @@
     const supply = est.starved
       ? `<em class="row-note">starved — ${est.supply.toFixed(1)}/s</em>`
       : `<em class="row-note">${Math.round(est.units)} units · ${price(est.units ? est.perRun : 0)}/run</em>`;
+    const per = rate > 0 ? ` <em class="row-note">${perSecond(rate)}</em>` : "";
     return `<div class="row"><span>${label}</span><strong>${cargoIcon(flow.cargo)} ${cargoName(
       flow.cargo
-    )} ${arrow} ${Game.town(flow.to).name}${rival}${supply}</strong></div>`;
+    )} ${arrow} ${Game.town(flow.to).name}${rival}${supply}${per}</strong></div>`;
   }
 
   function openBuildModal(fromId, toId) {
@@ -623,10 +624,8 @@
             Game.growthOf(info.a.id) * 100
           )}% · ${info.b.name} +${Math.round(Game.growthOf(info.b.id) * 100)}%</strong></div>
           <div class="row"><span>Round trip</span><strong>${duration(roundTrip)}</strong></div>
-          ${flowRow("Outbound", info.out, info.outEst, "→")}
-          ${flowRow("Return", info.back, info.backEst, "←")}
-          ${legRateRow(info.out, outValue, roundTrip, "→")}
-          ${legRateRow(info.back, backValue, roundTrip, "←")}
+          ${flowRow("Outbound", info.out, info.outEst, "→", roundTrip > 0 ? outValue / roundTrip : 0)}
+          ${flowRow("Return", info.back, info.backEst, "←", roundTrip > 0 ? backValue / roundTrip : 0)}
           <div class="row"><span>Per round trip</span><strong>${money(outValue + backValue)}</strong></div>
           ${suggestionRows(suggestion)}
           <div class="row"><span>Line survey</span><strong>${money(info.lineCost)}</strong></div>
@@ -679,10 +678,8 @@
     const suggestion = Game.stopSuggestion(fromId, toId);
     host.innerHTML = `<div class="rows">
         <div class="row"><span>Distance</span><strong>${formatKm(info.km)} km</strong></div>
-        ${flowRow("Outbound", info.out, info.outEst, "→")}
-        ${flowRow("Return", info.back, info.backEst, "←")}
-        ${legRateRow(info.out, outValue, info.cycle, "→")}
-        ${legRateRow(info.back, backValue, info.cycle, "←")}
+        ${flowRow("Outbound", info.out, info.outEst, "→", info.cycle > 0 ? outValue / info.cycle : 0)}
+        ${flowRow("Return", info.back, info.backEst, "←", info.cycle > 0 ? backValue / info.cycle : 0)}
         <div class="row"><span>Per round trip</span><strong>${money(perRun)}</strong></div>
         ${suggestionRows(suggestion)}
         <div class="row"><span>Total cost</span><strong>${money(info.total)}</strong></div>
@@ -763,14 +760,6 @@
     </div>`;
   }
 
-  // Each leg's own steady rate: one vehicle earns this going one way, that going back.
-  function legRateRow(flow, value, cycle, arrow) {
-    const rate = cycle > 0 ? value / cycle : 0;
-    const cargo = flow ? `${cargoIcon(flow.cargo)} ${cargoName(flow.cargo)}` : "no cargo";
-    const note = flow ? ` · ${ratingWord(flow.to)}` : "";
-    return `<div class="row"><span>${arrow} ${cargo}${note}</span><strong>${perSecond(rate)}</strong></div>`;
-  }
-
   // What the suggestion actually measures: one more load per cycle for one vehicle, and a
   // survey the extra has to earn back. The row names the survey instead of hiding it.
   function suggestionRows(suggestion) {
@@ -815,6 +804,24 @@
 
   // The stop list is the order. Each row says what that stop loads, where it goes, and
   // how well the place is being served; the buttons edit the loop in place.
+  // What Add would charge and gain, written from the Add button's own pricing call.
+  function stopAddNote(info) {
+    if (!info) return "";
+    if (!info.ok) return `<span class="stop-add-bad">${info.reason}</span>`;
+
+    const extra = info.projectedRate - info.currentRate;
+    if (extra > 0) {
+      const payback = info.fee / extra;
+      return `Survey ${money(info.fee)} · +${perSecond(extra)} · pays back in ${
+        payback > 86400 ? "over a day" : duration(payback)
+      }`;
+    }
+    if (extra < 0) {
+      return `Survey ${money(info.fee)} · -${perSecond(-extra)} · slower than leaving it out`;
+    }
+    return `Survey ${money(info.fee)} · no change in rate`;
+  }
+
   function stopList(route, info) {
     const stops = Game.stopsOf(route);
     const rows = stops.map((cityId, index) => {
@@ -842,6 +849,7 @@
     });
 
     const full = stops.length >= CONFIG.maxStops;
+    const nextCity = TOWNS.find((city) => !stops.includes(city.id));
     const options = TOWNS.filter((city) => !stops.includes(city.id))
       .map((city) => `<option value="${city.id}">${city.name}</option>`)
       .join("");
@@ -856,6 +864,11 @@
         <button class="btn btn-small" type="button" data-action="stop-add" data-route="${route.id}"
           ${full ? "disabled" : ""}>Add</button>
       </div>
+      <p class="stop-add-note" data-stop-note="${route.id}">${
+        full || !nextCity
+          ? ""
+          : stopAddNote(Game.addStopInfo(route.id, nextCity.id, stops.length))
+      }</p>
     </div>`;
   }
 
@@ -1746,6 +1759,20 @@
       if (!townNode) return;
       event.preventDefault();
       selectTown(townNode.dataset.town);
+    });
+
+    // Choosing a city shows its survey and gain before the button can charge for it.
+    $("#panel-network").addEventListener("change", (event) => {
+      const select = event.target.closest("[data-stop-select]");
+      if (!select) return;
+      const route = Game.routeById(select.dataset.stopSelect);
+      if (!route) return;
+
+      const info = Game.addStopInfo(route.id, select.value, Game.stopsOf(route).length);
+      const note = document.querySelector(`[data-stop-note="${route.id}"]`);
+      if (note) note.innerHTML = stopAddNote(info);
+      const button = document.querySelector(`[data-action="stop-add"][data-route="${route.id}"]`);
+      if (button) button.disabled = !info.ok || Game.state.cash < info.fee;
     });
 
     $("#panel-network").addEventListener("click", (event) => {

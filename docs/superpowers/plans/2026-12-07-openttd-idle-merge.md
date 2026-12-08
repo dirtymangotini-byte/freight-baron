@@ -443,6 +443,12 @@ chooser: the chooser is built around picking two cities and would have needed a 
 is more machinery than a 28-city list needs. The fee is charged by `Game.addStop`; the control is
 disabled at `CONFIG.maxStops`.
 
+Choosing a city prices it before anything is spent: the card prints the survey and what it adds
+(`Survey $2.72K · +$0.13/s · pays back in 5h 55m`, or `-$0.11/s · slower than leaving it out`) from
+the same `addStopInfo` call the button charges with, and Add is disabled only when the city is
+refused or unaffordable. A losing stop can still be added on purpose — reach is a reason — so the
+note warns rather than blocks.
+
 Files: `assets/ui.js`, `assets/game.js`, `tests/routing.test.js`
 
 1. The model API (`addStopInfo` / `addStop` / `removeStop`) already ships in Task 1.6b; this task is
@@ -484,6 +490,13 @@ skips them.
 **Cost.** Pricing all 26 candidates is 0.2 ms in this workspace and 0.4 ms for a whole picker
 change measured in the page, so it is **not memoised** — a cache would cost more in staleness risk
 than it saves. If that ever changes, the measurement is the thing to repeat.
+
+**Fresh-eyes pass.** Three things came out rather than in. `flowRow` now carries each leg's rate,
+which deleted `legRateRow` and two rows that named the cargo a second time (the modal went from 10
+rows to 8). The "does anything trade with this city" test is now one `stopConnects` helper shared by
+`addStopInfo` and `stopSuggestion`, which had copied it. And `stopSuggestion` stopped returning
+`rate` and `gain`: the rows show `extra`, the fee and the payback, so those two were only keeping a
+test alive.
 
 **Aliases deleted.** `route.a` / `route.b` are gone from the model, the save, the map and the cards;
 `code_search` now finds them only in the two assertions that check for their absence. The map draws
@@ -589,6 +602,10 @@ No tuning was applied; this is the number the play session has to justify.
   `addStopInfo` is pure, `addStop` charges once, `removeStop` remaps vehicle targets and drops a load
   whose destination is gone. Two bugs found: a departure at playtime 0 was treated as an unknown
   time and handed the decay floor, and a test's `__proto__` literal set a prototype instead of a key.
+- **Add-stop preview and fresh eyes** 2026-12-07 — the card prices the selected city with
+  `addStopInfo` and shows survey, gain and payback before the button charges; a browser pass caught
+  `$-0.11/s` (double negative, now `-$0.11/s`) and the change handler pricing twice. 46 tests pass;
+  modal rows 10 → 8, no document or note overflow at 360 px.
 - **Suggestion fee and cost** 2026-12-07 — the third-stop row quotes the survey and its payback
   instead of a percentage, and the fee is asserted equal to `addStopInfo`'s for the same city and
   position. Timing: `stopSuggestion` 0.2 ms, a full picker change 0.4 ms (page, 360 px viewport).

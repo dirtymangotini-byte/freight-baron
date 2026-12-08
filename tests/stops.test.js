@@ -145,8 +145,8 @@ test("the build modal's stop suggestion names a city the line does not already c
   const suggestion = sim.Game.stopSuggestion("chicago", "rotterdam");
   assert.ok(suggestion, "a pair with cargo should have a third-stop candidate");
   assert.ok(!["chicago", "rotterdam"].includes(suggestion.city.id));
-  assert.ok(suggestion.rate > 0);
-  assert.ok(Number.isFinite(suggestion.gain));
+  assert.ok(suggestion.extra > 0, "a suggestion has to add rate to be offered");
+  assert.ok(suggestion.payback > 0);
 
   const route = makeRoute(sim, ["chicago", "rotterdam"]);
   assert.equal(sim.Game.stopSuggestion("chicago", "chicago"), null, "a city cannot loop on itself");
