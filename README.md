@@ -14,6 +14,9 @@ better freight, and let the network keep earning while you are away.
   well, steel mill, refinery, food plant or factory. A line only hauls what its two ends actually
   trade — grain and livestock to a food plant, iron ore and coal to a steel mill, steel to a
   factory, food, fuel and goods into cities. You open the line; the chain decides the cargo.
+- **Ships first, then road, rail, air and the future.** Inland Waterways is the first research, and
+  it unlocks the Coastal Freighter: cheaper than a lorry, bigger, and quicker. Ten vehicle classes
+  unlock in turn from there, and a refit swaps a line's whole fleet to the best one you own.
 - **A line is a loop, and the order matters.** A line holds two to five stops, and every vehicle calls at
 each one in order. A stop loads only cargo that a later stop wants, and a load pays for the distance it
 really rides, so a short well-ordered loop beats a long one that carries air. On the line card, a survey
@@ -51,10 +54,18 @@ rating slipped, in plain words.
   Swarms, Cargo Planes, Hyperloop Pods, Maglev Freight, Orbital Freighters and Fusion Haulers. A
   refit swaps a line's whole fleet to the best vehicle you own.
 - **Research compounds.** Multiplier techs boost every delivery at once, on every line.
+- **Vehicles cost a little to run.** From the Road Train up, every vehicle takes a small amount of
+  cash every second; the lorry and the Coastal Freighter are free to run, so a new company is never
+  charged for what day one can afford. The Ledger shows income, **upkeep** and the **net** after it,
+  and away earnings are paid on that net figure.
+- **Borrow when you need a push.** The Ledger offers three fixed-size loans — $2,000, $10,000 and
+  $50,000. The fee is a share of the loan that grows across its term and then stops, so repaying
+  early costs less. Nothing is ever taken by force, and one loan is open at a time.
 - **Go public, then hire the office.** Floating the company converts a run's revenue into
   permanent shares (+8% freight rates each) and resets lines, cash and research. Shares pay for
-  the office — Line Manager, Traffic Manager, Research Director, Route Planner and Network
-  Director — and managers keep running the network after the next float.
+  most of the office — Line Manager, Traffic Manager, Research Director, Route Planner and Network
+  Director — and managers keep running the network after the next float. The Dock Dispatcher comes
+  first and costs cash instead: $2,500, and it adds one vehicle a minute to your quietest line.
 - **Idle.** The simulation runs off real time, so a closed tab still earns — 60% of your income,
   paid for up to 4 hours, with a note on your return saying how long was paid and what it earned.
   A tab or Android app left in the background earns the same way once you come back to it.
@@ -71,7 +82,9 @@ Tycoon Deluxe economy:
 
 | Transport Tycoon Deluxe | Freight Baron |
 | --- | --- |
-| Road, rail, air and futuristic vehicles | the ten `TIERS`, from lorry to fusion hauler |
+| Road, rail, air and futuristic vehicles | the eleven `TIERS`, from lorry and coastal ship to fusion hauler |
+| Company loans | three fixed-size loans with a fee that grows across the term |
+| Vehicle running costs | a small upkeep per vehicle per second, free on the two cheapest classes |
 | Industry chains: farm → food plant → town | the cargo graph: raw materials, mills, factories, markets |
 | Town growth and local authority rating | cities whose market grows with every delivery, permanently |
 | Passengers and mail | passengers made by every city, and the backhaul when there is no freight |
@@ -81,7 +94,7 @@ Tycoon Deluxe economy:
 | Vehicle speed setting the price | a load loses part of its value in transit, measured against the slowest vehicle |
 | Cargo payment rates by distance and speed | distance-scaled prices, market pressure, longer hauls pay more per unit |
 | AI competitors | three rival hauliers skimming lanes you do not serve |
-| Vehicle running costs, breakdowns, reliability | **not modelled** — this is an idle game, so income never goes negative |
+| Breakdowns, reliability and vehicle ageing | **not modelled** — upkeep is a steady cost, and income never goes negative |
 | Signals, terrain, tunnels, station building | **not modelled** — distance is great-circle and a line is a loop of up to five stops |
 
 ## The map

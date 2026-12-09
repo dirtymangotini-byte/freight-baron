@@ -123,7 +123,11 @@
 
   /* -------------------------------------------------------------- modals */
 
-  function openModal({ kicker, title, body, actions, onMount }) {
+  // `onClose` runs however the dialog goes away — a button, the backdrop or Escape — so a
+  // "do not show this again" answer is recorded no matter how the player leaves it.
+  let modalOnClose = null;
+
+  function openModal({ kicker, title, body, actions, onMount, onClose }) {
     closeModal();
     const root = $("#modal-root");
     const backdrop = document.createElement("div");
@@ -154,6 +158,7 @@
     });
 
     root.appendChild(backdrop);
+    modalOnClose = onClose || null;
     if (onMount) onMount(backdrop);
     const primary = actionHost.querySelector(".btn-primary") || actionHost.querySelector(".btn");
     if (primary) primary.focus();
@@ -161,8 +166,11 @@
   }
 
   function closeModal() {
+    const onClose = modalOnClose;
+    modalOnClose = null;
     const root = $("#modal-root");
     if (root) root.innerHTML = "";
+    if (onClose) onClose();
   }
 
   /* ----------------------------------------------------------------- map */
@@ -1287,10 +1295,11 @@
 
   function officeCard(item) {
     const info = Game.officeInfo(item.id);
+    const price = item.cash ? money(item.cash) : `${item.shares} shares`;
     const label = info.owned
       ? '<span class="tech-owned-tag">On the payroll</span>'
       : `<button class="btn btn-small btn-block ${info.affordable ? "btn-primary" : ""}" type="button"
-          data-action="hire" data-office="${item.id}" ${info.affordable ? "" : "disabled"}>Hire · ${item.shares} shares</button>`;
+          data-action="hire" data-office="${item.id}" ${info.affordable ? "" : "disabled"}>Hire · ${price}</button>`;
     return `<div class="tech-card${info.owned ? " is-owned" : ""}">
       <div class="tech-icon">${item.icon}</div>
       <div class="tech-body">
@@ -1298,6 +1307,41 @@
         <div class="tech-desc">${item.desc}</div>
         ${label}
       </div>
+    </div>`;
+  }
+
+  // Borrowing, in the money panel: fixed sizes, a fee that grows across the term, and a
+  // repayment the player chooses. Nothing is charged automatically.
+  function loansCard() {
+    const info = Game.loanInfo();
+    if (info.active) {
+      const loan = info.active;
+      const short = Math.max(0, loan.owed - Game.state.cash);
+      return `<div class="route-card" style="padding:10px 12px">
+        <div class="rows" style="font-size:12px;display:flex;flex-direction:column;gap:5px">
+          <div class="row" style="display:flex;justify-content:space-between"><span>${loan.name}</span>
+            <strong>${money(loan.owed)} owed</strong></div>
+          <div class="row" style="display:flex;justify-content:space-between"><span>Fee so far</span>
+            <strong>${price(loan.feeSoFar)} of ${money(loan.feeAmount)}</strong></div>
+        </div>
+        <div class="route-note">The fee grows by ${price(loan.growsPerSecond)} every second across
+          ${Math.round(loan.termSeconds / 60)} min, then stops. Repay early and you pay less.</div>
+        <button class="btn btn-small btn-block" type="button" data-action="repay-loan"
+          ${short > 0 ? "disabled" : ""} style="margin-top:8px">${
+            short > 0 ? `Need ${money(short)} more` : `Repay ${money(loan.owed)}`
+          }</button>
+      </div>`;
+    }
+    return `<div class="route-card" style="padding:10px 12px">
+      <div class="route-note">Borrow cash now and repay it here. One loan at a time, and the fee
+        grows across the term, so repaying early costs less.</div>
+      ${info.offers
+        .map(
+          (offer) => `<button class="btn btn-small btn-block" type="button" data-action="take-loan"
+            data-loan="${offer.id}" style="margin-top:6px">${offer.name} · ${money(offer.amount)} · fee
+            ${money(offer.feeAmount)} by ${Math.round(offer.termSeconds / 60)} min</button>`
+        )
+        .join("")}
     </div>`;
   }
 
@@ -1384,6 +1428,12 @@
         <div class="stat-box"><span class="k">Average</span><span class="v">${perSecond(
           Game.incomePerSecond()
         )}</span></div>
+        <div class="stat-box"><span class="k">Upkeep</span><span class="v">−${perSecond(
+          Game.upkeepPerSecond()
+        )}</span></div>
+        <div class="stat-box"><span class="k">Net</span><span class="v">${perSecond(
+          Game.netIncomePerSecond()
+        )}</span></div>
         <div class="stat-box"><span class="k">This run</span><span class="v">${money(s.totalEarned)}</span></div>
         <div class="stat-box"><span class="k">All time</span><span class="v">${money(s.lifetimeEarned)}</span></div>
         <div class="stat-box"><span class="k">Deliveries</span><span class="v">${s.stats.deliveries}</span></div>
@@ -1398,6 +1448,9 @@
         <div class="route-note">They creep onto lanes you do not serve. Delivering pushes them back.
         ${lost > 0.5 ? `They are skimming about <b>${perSecond(lost)}</b> from your lanes.` : ""}</div>
       </div>
+
+      <div class="section-label">Company money</div>
+      ${loansCard()}
 
       <div class="section-label">Milestones</div>
       ${milestoneGrid()}
@@ -1777,6 +1830,25 @@
     });
   }
 
+  // The first thing a new company sees: what the game is, the one move to make, and what
+  // happens while away. It is marked seen however the dialog is closed, and never returns.
+  function showWelcome() {
+    const s = Game.state;
+    if (s.welcomeSeen || s.routes.length > 0) return;
+    openModal({
+      kicker: "Welcome",
+      title: "Move freight. Grow the company.",
+      body: `<p>You run a freight company on a world map. Every city makes one thing and wants
+        others: a farm sends food, a mine sends ore, a factory sends goods. A line carries whatever
+        its two ends trade.</p>
+        <p><b>First move:</b> click a city with a farm, mine or factory, then a city that wants its
+        cargo — or press <b>+ New line</b> and pick two.</p>
+        <p>Close the tab and the fleet keeps earning: 60% of income, for up to 4 hours.</p>`,
+      actions: [{ label: "Start hauling", variant: "primary" }],
+      onClose: () => Game.dismissWelcome(),
+    });
+  }
+
   function flushArrivals() {
     const list = Game.consumeArrivals();
     if (!list.length) return;
@@ -1920,6 +1992,17 @@
         return;
       }
       if (event.target.closest("#ledger-prestige")) confirmPrestige();
+
+      const loanButton = event.target.closest('[data-action="take-loan"]');
+      if (loanButton) {
+        handleResult(Game.takeLoan(loanButton.dataset.loan));
+        if (activeTab === "stats") renderStats();
+        return;
+      }
+      if (event.target.closest('[data-action="repay-loan"]')) {
+        handleResult(Game.repayLoan());
+        if (activeTab === "stats") renderStats();
+      }
     });
 
     const zoomButton = $("#btn-zoom");
@@ -2029,6 +2112,7 @@
     }
 
     const report = Game.consumeOfflineReport();
+    showWelcome();
     showOfflineReport(report);
 
     tickedAt = Date.now();

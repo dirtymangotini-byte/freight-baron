@@ -181,6 +181,10 @@ vehicle in the game*, so upgrading a fleet compounds with throughput instead of 
 stations: {},           // cityId -> { last, score, at }
 ```
 
+Version 7 adds `loan` (`{ id, takenAt }` or null) and `welcomeSeen`, and inserts the Coastal
+Freighter at `TIERS` index 1 — so `sanitize` adds one to every stored tier index from 1 up when the
+save says version 6 or older. The lorry stays at index 0.
+
 Routes gain `stops`; vehicles gain `stopIndex`, `hauledKm`, `loadedAt`, and lose `dir`.
 
 `route.a` / `route.b` survive Slice 1 as **derived aliases** of `stops[0]` / `stops[1]` (24 read
@@ -606,6 +610,31 @@ one tick past the loop, so a six-hour run's last table row is 4 h. The run itsel
   timetable", three new rows in the TTD table (route orders, station ratings, speed setting the
   price), and the *not modelled* row no longer says "lines are point to point".
 
+- **3.5 Loans Status:** done, 2026-12-08. `LOANS` in `assets/data.js` holds three fixed sizes
+  ($2,000 / $10,000 / $50,000 at 5 % / 8 % / 12 % over 10 / 15 / 20 min). `loanInfo`, `takeLoan` and
+  `repayLoan` keep one loan open at a time; the fee grows from zero to the full amount across the
+  term and then stops, and nothing is ever deducted automatically, so a loan cannot push a company
+  into a spiral. The Ledger's *Company money* card shows the fee so far, the growth per second and
+  a Repay button that is disabled until the cash covers it.
+- **3.6 Running costs Status:** done, 2026-12-08. Every `TIERS` entry carries `upkeep` per second:
+  lorry and Coastal Freighter 0, Road Train 0.03, Freight Train 0.08, Diesel Express 0.2, Drone
+  Swarm 0.3, Cargo Plane 0.5, Hyperloop 1.2, Maglev 2, Orbital 3, Fusion 5. `tick` subtracts
+  `upkeepPerSecond() * dt` with a floor of zero; `netIncomePerSecond()` feeds the Ledger's Upkeep and
+  Net boxes and `creditAway`. The first hour is not slower: the two classes a new company can buy
+  cost nothing to run, and the first charged class is the Road Train.
+- **3.7 Coastal Freighter Status:** done, 2026-12-08. A ship class at `TIERS` index 1 (below the
+  rail classes): $170, 45 km/s, 16 units, free to run, colour `#4fb3d9`, icon ⛴️. $600 research
+  *Inland Waterways* is now the first tech, so every later `unlock` moved up one. Refit, ratings,
+  the map colour and the card chip all read `TIERS`, so they follow automatically. Saves move from
+  version 6 to 7 and `sanitize` shifts every stored tier from 1 up by one; the lorry stays at 0.
+- **3.8 Dock Dispatcher and welcome Status:** done, 2026-12-08. `OFFICE` gained a cash-priced
+  manager (the Dock Dispatcher, $2,500, no shares) that adds one vehicle a minute to the line with
+  the fewest, once cash covers three times the price — the weakest of the five. `officeInfo` now
+  reports `cashCost` and `shortCash`, and the Ledger styles the price either way. The welcome panel
+  is a one-time modal on a company with no lines: what the game is, the first move, and the away
+  rate. `openModal` gained an `onClose` hook so closing it any way records `welcomeSeen`, which is
+  saved and never comes back.
+
 **Player polish, second pass — review 2026-12-08.** Read `assets/game.js`, `assets/ui.js`,
 `index.html`, `assets/styles.css` and the README against the two genres. Gaps that were fixed, in
 rank order of what they cost a new player:
@@ -1024,6 +1053,16 @@ The review itself changed no behaviour. Findings 3–5 were applied on 2026-12-0
 behaviour from the review remains; finding 1 was corrected by measurement in **Margin attribution**.
 
 ## Verification log
+
+- **Loans, upkeep, the Coastal Freighter, the Dock Dispatcher and the welcome panel** 2026-12-08 —
+  all four owner items built. Save version 6 → 7 with a tier shift for older saves. 73 tests pass
+  (15 new in `tests/content.test.js`). Browser checks: welcome panel read and dismissed at
+  1280×900 and 360 px; the Coastal Freighter becomes `bestTierIndex` after Inland Waterways,
+  draws in `#4fb3d9` on the map and shows the ⛴️ chip on the card; the Ledger shows
+  `UPKEEP −$0.03/s`, `NET $3.97/s` and the three loans; borrowing the $2,000 loan moved cash
+  +$2,000, the card read `Fee so far $6.00 of $100`, and repaying took $2,007 back and cleared it.
+  No horizontal overflow at either width. No gate, bot, `route-choice.js`, `balance-sim.js` or
+  recorded gate number touched.
 
 - **Player polish, second pass** 2026-12-08 — review of the whole game against OpenTTD and idle
   fundamentals, then four clarity fixes: dock stock on every stop row, an away report that says

@@ -70,7 +70,7 @@ test("a v5 save with {a,b} routes loads as a stop loop", () => {
 
   assert.equal(result.ok, true, result.message);
   assert.equal(sim.state.cash, 4321);
-  assert.equal(sim.state.version, 6);
+  assert.equal(sim.state.version, 7);
 
   const route = sim.state.routes[0];
   assert.equal(route.stops.join(","), "rotterdam,chicago");

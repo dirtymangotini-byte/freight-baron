@@ -2,7 +2,7 @@
 (function (global) {
   "use strict";
 
-  const { TOWNS, INDUSTRIES, CARGO, DEMAND, TIERS, LEGACY_TIERS, TECHS, RIVALS, OFFICE, MILESTONES, CONFIG } =
+  const { TOWNS, INDUSTRIES, CARGO, DEMAND, TIERS, LEGACY_TIERS, TECHS, RIVALS, OFFICE, MILESTONES, LOANS, CONFIG } =
     global.FB_DATA;
   const EARTH_RADIUS_KM = 6371;
 
@@ -15,6 +15,7 @@
   let arrivals = [];
   let autoClock = 0;
   let plannerClock = 0;
+  let dispatcherClock = 0;
   let secondClock = 0;
   let subsidyClock = 0;
   let milestoneUnlocks = [];
@@ -1370,7 +1371,19 @@
     const item = OFFICE.find((entry) => entry.id === id);
     if (!item) return { ok: false };
     const owned = !!state.office[id];
-    return { ok: true, office: item, owned, affordable: state.shares >= item.shares, shares: state.shares };
+    const cashCost = item.cash || 0;
+    const sharesCost = item.shares || 0;
+    return {
+      ok: true,
+      office: item,
+      owned,
+      affordable: state.cash >= cashCost && state.shares >= sharesCost,
+      shares: state.shares,
+      cashCost,
+      sharesCost,
+      shortCash: Math.max(0, cashCost - state.cash),
+      shortShares: Math.max(0, sharesCost - state.shares),
+    };
   }
 
   function buyOffice(id) {
@@ -1378,11 +1391,83 @@
     if (!info.ok) return { ok: false, message: "Unknown upgrade." };
     if (info.owned) return { ok: false, message: "Already on the payroll." };
     if (!info.affordable) {
-      return { ok: false, message: `Needs ${info.office.shares} shares — go public to issue more.` };
+      const need = [];
+      if (info.shortShares > 0) need.push(`${info.office.shares} shares`);
+      if (info.shortCash > 0) need.push(`${dollars(info.shortCash)} more cash`);
+      return { ok: false, message: `Needs ${need.join(" and ")}.` };
     }
-    state.shares -= info.office.shares;
+    state.shares -= info.sharesCost;
+    state.cash -= info.cashCost;
     state.office[id] = true;
     return { ok: true, message: `${info.office.name} hired.` };
+  }
+
+  function dollars(value) {
+    return `$${Math.round(value).toLocaleString("en-US")}`;
+  }
+
+  /* --------------------------------------------------------------- loans */
+
+  // One loan at a time. The fee is a share of the principal that grows across the term,
+  // so a player who repays early pays less. Nothing is ever taken from cash by force,
+  // so a loan can never push a company below zero or into a spiral.
+  function loanInfo() {
+    const offers = LOANS.map((entry) => ({
+      ...entry,
+      feeAmount: Math.round(entry.amount * entry.fee),
+    }));
+    const def = state.loan ? LOANS.find((entry) => entry.id === state.loan.id) : null;
+    if (!def) return { active: null, offers, canBorrow: true };
+    const progress = clamp((state.playtime - state.loan.takenAt) / def.termSeconds, 0, 1);
+    const owed = Math.round(def.amount * (1 + def.fee * progress));
+    return {
+      active: {
+        ...def,
+        progress,
+        owed,
+        feeAmount: Math.round(def.amount * def.fee),
+        feeSoFar: owed - def.amount,
+        growsPerSecond: (def.amount * def.fee) / def.termSeconds,
+      },
+      offers,
+      canBorrow: false,
+    };
+  }
+
+  function takeLoan(id) {
+    if (state.loan) return { ok: false, message: "Repay the open loan first." };
+    const def = LOANS.find((entry) => entry.id === id);
+    if (!def) return { ok: false, message: "Unknown loan." };
+    state.cash += def.amount;
+    state.loan = { id: def.id, takenAt: state.playtime };
+    return { ok: true, message: `${def.name} taken — ${dollars(def.amount)} in, fee ${dollars(def.amount * def.fee)}.` };
+  }
+
+  function repayLoan() {
+    const info = loanInfo();
+    if (!info.active) return { ok: false, message: "No loan to repay." };
+    if (state.cash < info.active.owed) {
+      return { ok: false, message: `Need ${dollars(info.active.owed - state.cash)} more to repay.` };
+    }
+    state.cash -= info.active.owed;
+    state.loan = null;
+    return { ok: true, message: `Loan repaid — ${dollars(info.active.owed)}.` };
+  }
+
+  // Money the fleet costs per second, and what is left of the projection after it.
+  function upkeepPerSecond() {
+    let total = 0;
+    for (const route of state.routes) {
+      for (const vehicle of route.vehicles) {
+        const tier = TIERS[vehicle.tier];
+        if (tier) total += tier.upkeep || 0;
+      }
+    }
+    return total;
+  }
+
+  function netIncomePerSecond() {
+    return Math.max(0, incomePerSecond() - upkeepPerSecond());
   }
 
   /* --------------------------------------------------------- automation */
@@ -1537,6 +1622,25 @@
       }
     }
 
+    // The dock dispatcher is the weak one: one vehicle a minute, only on a line that
+    // already runs, and only when the cash covers three times its price.
+    if (state.office.dispatcher) {
+      dispatcherClock += CONFIG.automationInterval;
+      if (dispatcherClock >= 60) {
+        dispatcherClock = 0;
+        let pick = null;
+        for (const route of state.routes) {
+          if (!route.vehicles.length) continue;
+          const info = buyInfo(route.id);
+          if (!info.ok || !info.cost || state.cash <= info.cost * 3) continue;
+          if (!pick || route.vehicles.length < pick.count) {
+            pick = { id: route.id, count: route.vehicles.length };
+          }
+        }
+        if (pick) buyVehicle(pick.id);
+      }
+    }
+
     plannerClock += CONFIG.automationInterval;
     if (state.office.routePlanner && plannerClock >= 18) {
       plannerClock = 0;
@@ -1566,6 +1670,10 @@
   function tick(dt) {
     if (!(dt > 0)) return 0;
     const before = state.lifetimeEarned;
+
+    // Running costs come out of cash, never below zero, so the company always has a floor.
+    const upkeep = upkeepPerSecond() * dt;
+    if (upkeep > 0) state.cash = Math.max(0, state.cash - upkeep);
 
     for (const city of TOWNS) tickIndustry(city.id, dt);
     tickPassengers(dt);
@@ -1640,6 +1748,7 @@
     state.rivals = {};
     state.passengers = freshPassengers();
     state.subsidy = null;
+    state.loan = null;
     state.stats = stats;
     // City growth and milestones are permanent: they are the map's history.
     state.nextRouteId = 1;
@@ -1698,16 +1807,20 @@
   /* ------------------------------------------------------------- saving */
 
   // Tier indices moved when the fleet grew, so older saves are read by vehicle id.
-  function savedTierIndex(vehicle, legacy) {
+  function savedTierIndex(vehicle, legacy, shift) {
     if (!vehicle) return 0;
     if (typeof vehicle.id === "string" && TIER_INDEX.has(vehicle.id)) {
       return TIER_INDEX.get(vehicle.id);
     }
     if (typeof vehicle.tier !== "number") return 0;
     const index = Math.floor(vehicle.tier);
-    if (!legacy) return index;
-    const id = LEGACY_TIERS[index];
-    return id !== undefined && TIER_INDEX.has(id) ? TIER_INDEX.get(id) : index;
+    if (legacy) {
+      const id = LEGACY_TIERS[index];
+      return id !== undefined && TIER_INDEX.has(id) ? TIER_INDEX.get(id) : index;
+    }
+    // The Coastal Freighter was inserted at index 1 in version 7, so every older index
+    // from 1 up names the class above it now. The lorry stays at 0.
+    return index + (shift || 0);
   }
 
   function freshPassengers() {
@@ -1722,7 +1835,7 @@
       if (city.industry) stocks[city.id] = { output: CONFIG.startStock, rate: 0, inputs: {} };
     }
     return {
-      version: 6,
+      version: 7,
       cash: CONFIG.startingCash,
       totalEarned: 0,
       lifetimeEarned: 0,
@@ -1738,6 +1851,8 @@
       stations: {},
       milestones: {},
       subsidy: null,
+      loan: null,
+      welcomeSeen: false,
       stats: {
         routesBuilt: 0,
         vehicles: 0,
@@ -1757,7 +1872,9 @@
     const base = freshState();
     if (!raw || typeof raw !== "object") return base;
 
-    const legacy = safeNumber(raw.version, 0) < 4;
+    const version = safeNumber(raw.version, 0);
+    const legacy = version < 4;
+    const shift = !legacy && version < 7 ? 1 : 0;
 
     const next = {
       ...base,
@@ -1904,7 +2021,7 @@
         const vehicles = [];
         if (Array.isArray(route.vehicles)) {
           for (const vehicle of route.vehicles) {
-            const tier = savedTierIndex(vehicle, legacy);
+            const tier = savedTierIndex(vehicle, legacy, shift);
             if (!(tier >= 0 && tier < TIERS.length)) continue;
             const target =
               Number.isInteger(vehicle.target) && vehicle.target >= 0 && vehicle.target < stops.length
@@ -1945,7 +2062,23 @@
       }
     }
 
+    next.welcomeSeen = !!raw.welcomeSeen;
+    const loanId = raw.loan && typeof raw.loan === "object" ? raw.loan.id : null;
+    if (typeof loanId === "string" && LOANS.some((entry) => entry.id === loanId)) {
+      next.loan = {
+        id: loanId,
+        takenAt: clamp(safeNumber(raw.loan.takenAt, 0), 0, next.playtime),
+      };
+    }
+
     return next;
+  }
+
+  // The welcome panel is shown once and the answer is saved, so it never returns.
+  function dismissWelcome() {
+    state.welcomeSeen = true;
+    save();
+    return { ok: true };
   }
 
   function save() {
@@ -1999,6 +2132,7 @@
     arrivals = [];
     milestoneUnlocks = [];
     subsidyClock = 0;
+    dispatcherClock = 0;
     invalidateLoaders();
     const ok = save();
     return {
@@ -2012,7 +2146,8 @@
   // Credits a gap away from the page exactly like a closed tab: capped, at efficiency.
   function creditAway(seconds) {
     if (!(seconds > CONFIG.awayThreshold)) return null;
-    const rate = incomePerSecond();
+    // Paid on what the fleet keeps after running costs, which is what the player sees.
+    const rate = netIncomePerSecond();
     if (!(rate > 0)) return null;
 
     const capped = Math.min(seconds, CONFIG.offlineCapSeconds);
@@ -2078,6 +2213,7 @@
     arrivals = [];
     milestoneUnlocks = [];
     subsidyClock = 0;
+    dispatcherClock = 0;
     invalidateLoaders();
   }
 
@@ -2146,6 +2282,12 @@
     bestTierIndex,
     tierUnlocked,
     prestigeThresholdNow,
+    loanInfo,
+    takeLoan,
+    repayLoan,
+    upkeepPerSecond,
+    netIncomePerSecond,
+    dismissWelcome,
     buildInfo,
     buildRoute,
     buyInfo,

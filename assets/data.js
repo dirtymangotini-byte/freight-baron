@@ -124,19 +124,30 @@
 
   /* ------------------------------------------------------------ vehicles */
 
-  // speed is kilometres per second of real time; capacity is cargo units per run.
-  // Each step up carries more and moves faster, and is worth more per dollar than the last.
+  // speed is kilometres per second of real time; capacity is cargo units per run;
+  // upkeep is the cash each vehicle costs per second. The two cheapest classes are
+  // free to run, so a new company is never charged for what day one can afford.
   const TIERS = [
-    { id: "lorry", name: "Lorry", icon: "🚚", cost: 240, speed: 40, capacity: 10, color: "#9db4c8" },
-    { id: "road-train", name: "Road Train", icon: "🚛", cost: 600, speed: 55, capacity: 27, color: "#f5a524" },
-    { id: "freight-train", name: "Freight Train", icon: "🚂", cost: 1500, speed: 80, capacity: 64, color: "#34d399" },
-    { id: "diesel-express", name: "Diesel Express", icon: "🚄", cost: 4000, speed: 150, capacity: 120, color: "#38bdf8" },
-    { id: "drone-swarm", name: "Drone Swarm", icon: "🛸", cost: 8000, speed: 240, capacity: 150, color: "#22d3ee" },
-    { id: "cargo-plane", name: "Cargo Plane", icon: "✈️", cost: 12000, speed: 320, capacity: 218, color: "#a78bfa" },
-    { id: "hyperloop", name: "Hyperloop Pod", icon: "🚡", cost: 36000, speed: 550, capacity: 470, color: "#f472b6" },
-    { id: "maglev", name: "Maglev Freight", icon: "🚝", cost: 80000, speed: 700, capacity: 650, color: "#818cf8" },
-    { id: "orbital-freighter", name: "Orbital Freighter", icon: "🛰️", cost: 120000, speed: 900, capacity: 1150, color: "#facc15" },
-    { id: "fusion-hauler", name: "Fusion Hauler", icon: "⚛️", cost: 400000, speed: 1400, capacity: 2200, color: "#fb7185" },
+    { id: "lorry", name: "Lorry", icon: "🚚", cost: 240, speed: 40, capacity: 10, upkeep: 0, color: "#9db4c8" },
+    { id: "coastal", name: "Coastal Freighter", icon: "⛴️", cost: 170, speed: 45, capacity: 16, upkeep: 0, color: "#4fb3d9" },
+    { id: "road-train", name: "Road Train", icon: "🚛", cost: 600, speed: 55, capacity: 27, upkeep: 0.03, color: "#f5a524" },
+    { id: "freight-train", name: "Freight Train", icon: "🚂", cost: 1500, speed: 80, capacity: 64, upkeep: 0.08, color: "#34d399" },
+    { id: "diesel-express", name: "Diesel Express", icon: "🚄", cost: 4000, speed: 150, capacity: 120, upkeep: 0.2, color: "#38bdf8" },
+    { id: "drone-swarm", name: "Drone Swarm", icon: "🛸", cost: 8000, speed: 240, capacity: 150, upkeep: 0.3, color: "#22d3ee" },
+    { id: "cargo-plane", name: "Cargo Plane", icon: "✈️", cost: 12000, speed: 320, capacity: 218, upkeep: 0.5, color: "#a78bfa" },
+    { id: "hyperloop", name: "Hyperloop Pod", icon: "🚡", cost: 36000, speed: 550, capacity: 470, upkeep: 1.2, color: "#f472b6" },
+    { id: "maglev", name: "Maglev Freight", icon: "🚝", cost: 80000, speed: 700, capacity: 650, upkeep: 2, color: "#818cf8" },
+    { id: "orbital-freighter", name: "Orbital Freighter", icon: "🛰️", cost: 120000, speed: 900, capacity: 1150, upkeep: 3, color: "#facc15" },
+    { id: "fusion-hauler", name: "Fusion Hauler", icon: "⚛️", cost: 400000, speed: 1400, capacity: 2200, upkeep: 5, color: "#fb7185" },
+  ];
+
+  // Fixed-size loans for the Company panel. The fee grows from zero to `fee` of the
+  // principal across `termSeconds`, so repaying early costs less and waiting costs
+  // more, but it never grows past that fee.
+  const LOANS = [
+    { id: "short", name: "Short loan", amount: 2000, fee: 0.05, termSeconds: 600 },
+    { id: "medium", name: "Company loan", amount: 10000, fee: 0.08, termSeconds: 900 },
+    { id: "large", name: "Expansion loan", amount: 50000, fee: 0.12, termSeconds: 1200 },
   ];
 
   // Saves written before the fleet grew store tier indices from this older list.
@@ -154,19 +165,20 @@
 
   // Technologies must be researched in order. `unlock` is a TIERS index.
   const TECHS = [
-    { id: "road-haulage", name: "Road Haulage", icon: "🛣️", cost: 1200, unlock: 1, desc: "Unlocks the Road Train." },
-    { id: "rail-freight", name: "Rail Freight", icon: "🛤️", cost: 4000, unlock: 2, desc: "Unlocks the Freight Train." },
+    { id: "inland-waterways", name: "Inland Waterways", icon: "⛴️", cost: 600, unlock: 1, desc: "Unlocks the Coastal Freighter." },
+    { id: "road-haulage", name: "Road Haulage", icon: "🛣️", cost: 1200, unlock: 2, desc: "Unlocks the Road Train." },
+    { id: "rail-freight", name: "Rail Freight", icon: "🛤️", cost: 4000, unlock: 3, desc: "Unlocks the Freight Train." },
     { id: "diesel-power", name: "Diesel Power", icon: "⚙️", cost: 9000, mult: 0.35, desc: "+35% freight rates on every line." },
-    { id: "high-speed", name: "High-Speed Freight", icon: "⚡", cost: 20000, unlock: 3, desc: "Unlocks the Diesel Express." },
-    { id: "drone-logistics", name: "Drone Logistics", icon: "🛸", cost: 30000, unlock: 4, desc: "Unlocks the Drone Swarm." },
+    { id: "high-speed", name: "High-Speed Freight", icon: "⚡", cost: 20000, unlock: 4, desc: "Unlocks the Diesel Express." },
+    { id: "drone-logistics", name: "Drone Logistics", icon: "🛸", cost: 30000, unlock: 5, desc: "Unlocks the Drone Swarm." },
     { id: "containerisation", name: "Containerisation", icon: "📦", cost: 45000, mult: 0.45, desc: "+45% freight rates on every line." },
-    { id: "air-cargo", name: "Air Cargo", icon: "🛫", cost: 90000, unlock: 5, desc: "Unlocks the Cargo Plane." },
+    { id: "air-cargo", name: "Air Cargo", icon: "🛫", cost: 90000, unlock: 6, desc: "Unlocks the Cargo Plane." },
     { id: "jit-logistics", name: "Just-in-Time Logistics", icon: "⏱️", cost: 180000, mult: 0.6, desc: "+60% freight rates on every line." },
-    { id: "vacuum-transit", name: "Vacuum Transit", icon: "🕳️", cost: 350000, unlock: 6, desc: "Unlocks the Hyperloop Pod." },
-    { id: "maglev-freight", name: "Maglev Freight", icon: "🚝", cost: 500000, unlock: 7, desc: "Unlocks the Maglev Freight." },
+    { id: "vacuum-transit", name: "Vacuum Transit", icon: "🕳️", cost: 350000, unlock: 7, desc: "Unlocks the Hyperloop Pod." },
+    { id: "maglev-freight", name: "Maglev Freight", icon: "🚝", cost: 500000, unlock: 8, desc: "Unlocks the Maglev Freight." },
     { id: "network-automation", name: "Network Automation", icon: "🤖", cost: 700000, mult: 0.9, desc: "+90% freight rates on every line." },
-    { id: "orbital-launch", name: "Orbital Launch", icon: "🚀", cost: 1400000, unlock: 8, desc: "Unlocks the Orbital Freighter." },
-    { id: "fusion-drive", name: "Fusion Drive", icon: "⚛️", cost: 2500000, unlock: 9, desc: "Unlocks the Fusion Hauler." },
+    { id: "orbital-launch", name: "Orbital Launch", icon: "🚀", cost: 1400000, unlock: 9, desc: "Unlocks the Orbital Freighter." },
+    { id: "fusion-drive", name: "Fusion Drive", icon: "⚛️", cost: 2500000, unlock: 10, desc: "Unlocks the Fusion Hauler." },
   ];
 
   /* ------------------------------------------------------------- rivals */
@@ -180,8 +192,17 @@
 
   /* ------------------------------------------------------------ the office */
 
-  // Automation bought with shares. Shares are permanent, so these survive an IPO.
+  // Automation. The dispatcher is the only one bought with cash, so a company can keep
+  // playing itself before it has ever floated; it is the weakest of the five.
   const OFFICE = [
+    {
+      id: "dispatcher",
+      name: "Dock Dispatcher",
+      icon: "🛠️",
+      cash: 2500,
+      shares: 0,
+      desc: "Adds one vehicle a minute to the line with the fewest, once cash covers three times its price.",
+    },
     {
       id: "lineManager",
       name: "Line Manager",
@@ -355,6 +376,7 @@
     RIVALS,
     OFFICE,
     MILESTONES,
+    LOANS,
     CONFIG,
   };
 })(window);
