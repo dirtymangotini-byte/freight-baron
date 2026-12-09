@@ -417,6 +417,12 @@ behind a tuning change. Two blocks of numbers, in this order, both kept.
    failed; a negative delta means the stop-search bot gets there sooner. `balance-baseline.json`
    plays no part in (c) — it is the old-bot parity reference for `tools/headless.js` — so the
    two-city column is the moving baseline and moves with every bot change.
+   (c) is **computed, not eyeballed**: `route-choice.js` takes the worst judged clock and prints
+   `c pass` / `c FAIL` beside (a) and (b), and `first subsidy won` is left out of that max. That
+   clock times the first coincidence between a re-rolled offer and a route the bot opens anyway
+   (92–93 % of offers expire; both bots win the same three in six hours — **Subsidy clock audit**),
+   so it cannot decide whether the mechanic slows the game down. It stays in `clocks.deltas` and in
+   the pacing table below, marked `not judged`.
    Do not touch `haulKm`, `TIERS` or `TECHS`. Rerun the same command and keep the
    `tuned` block beside the untuned one in `gate-result.json`. If (c) already passes untuned, leave
    the knob at `1` and say so — tuning for its own sake is churn.
@@ -616,7 +622,8 @@ already exist (`routing` / `stations` / `payment`), keep the IIFE-over-`state` s
 
 Every "milestones within ±25 %" row below is that same-run comparison of the stop-search bot against
 the two-city bot, per the definition in Task 1.7 step 3 — never a comparison with
-`balance-baseline.json`.
+`balance-baseline.json`. The value quoted is the worst **judged** clock; `first subsidy won` is
+left out of that max (see the computed-verdict block below the subsidy audit).
 
 | Condition | Result | Value |
 | --- | --- | --- |
@@ -821,6 +828,39 @@ question is whether `first subsidy won` (+141.9 %) belongs in (c), the ±25 % pa
   as a diagnostic — `subsidies` won is the robust half of it — but the chosen bot is `783abc4`'s,
   whose 6 h gate is the recorded 87 / 104 · 3 / 3 · 0.492 · −22.1 %.
 
+**Condition (c) is a computed verdict, 2 h and 6 h** — 2026-12-08, `networkValueScale = 1`.
+`tools/route-choice.js` now prints `c pass` / `c FAIL` from the worst **judged** clock, so the
+condition is read off the tool instead of out of a table, and `first subsidy won` no longer enters
+that max (the audit above is why). The clock is unchanged in `clocks.deltas`, appears in the pacing
+table marked `(not judged)`, and never decides the gate. The JSON gained `clocks.worstClock`,
+`clocks.unjudged` and `verdict: { a, b, c }`; nothing else about the report changed.
+
+| | 2 h | 6 h |
+| --- | --- | --- |
+| routes opened, two-city / stop-search | 29 / 41 | 87 / 104 |
+| a — 3+ stops in a reordered order | pass 3 / 3 | pass 3 / 3 |
+| b — Jaccard ≤ 0.80 | pass 0.373 | pass 0.492 |
+| c — worst judged clock within ±25 % | **pass** ±18.9 % (`20 lines`) | **pass** ±22.1 % (`fleet: Fusion Hauler`) |
+| `first subsidy won` | +0.0 % — not judged | +0.0 % — not judged |
+| wall time, one two-mode run | 31 s | 3 m 05 s |
+
+- **Nothing else moved.** Both horizons reproduce the recorded gate to the digit: 29 / 41 · 3 / 3 ·
+  0.373 · −18.9 % at 2 h and 87 / 104 · 3 / 3 · 0.492 · −22.1 % at 6 h, with the same three five-stop
+  loops. The change is in how (c) is reported, not in what the bot does, so that is the expected
+  result — measured, not assumed.
+- **The exclusion changed no number this time.** On the current bot the subsidy clock reads +0.0 % at
+  both horizons (both modes reach their first win at the same second), so the max is the same with
+  or without it. The exclusion is still the right rule: on `d220cd8` the same clock read +141.9 % and
+  would have failed the 6 h gate on its own.
+- **The verdict is not a formality at 6 h.** The worst judged clock is `fleet: Fusion Hauler`
+  −22.1 %, with `tech: Fusion Drive` −22.0 %, `40 lines` −21.7 %, `tech: Orbital Launch` −20.9 % and
+  `fleet: Orbital Freighter` −20.7 % behind it, so the late game sits 2.9 pp inside the limit. A
+  change that costs the stop-search bot 3 pp at the end turns `c` red while (a) and (b) still pass.
+- **The gate is cheaper to run than recorded.** A 6 h two-mode run takes 3 m 05 s here, against the
+  12 min the earlier blocks quote. The two figures come from different bots — the 12 min run opened
+  all 378 lanes, this one 87 / 104 — so the gap is not the reporting change and is not attributed
+  here. Either way, both horizons now fit in one sitting.
+
 **Split sensitivity, 2 h** — 2026-12-08, `networkValueScale = 1`, one detached command per share:
 `node tools/route-choice.js --hours=2 --json --research-share=0.35` (and `0.65`). The gate command
 now takes `--research-share=` so the split can be turned without editing the file.
@@ -933,6 +973,15 @@ The review itself changed no behaviour. Findings 3–5 were applied on 2026-12-0
 behaviour from the review remains; finding 1 was corrected by measurement in **Margin attribution**.
 
 ## Verification log
+
+- **(c) is computed, 2 h and 6 h re-run** 2026-12-08 — `tools/route-choice.js` now takes the worst
+  clock and prints `c pass` / `c FAIL` beside (a) and (b), with `first subsidy won` excluded from
+  that max (it keeps its entry in `clocks.deltas` and prints `(not judged)`); the JSON gained
+  `clocks.worstClock`, `clocks.unjudged` and `verdict: { a, b, c }`. Both gates re-run on the
+  unchanged bot: 2 h — 29 / 41 routes, 3 / 3, 0.373, `c pass` ±18.9 % (`20 lines`), 31 s; 6 h —
+  87 / 104, 3 / 3, 0.492, `c pass` ±22.1 % (`fleet: Fusion Hauler`), 3 m 05 s. The excluded clock
+  read +0.0 % at both horizons, so it changed no number here; it is excluded because on `d220cd8`
+  the same clock read +141.9 %. No gameplay, bot or knob changed; 46 tests pass.
 
 - **(c) wording corrected** 2026-12-08 — Task 1.7 step 3 said (c) held the clocks "within ±25 % of
   `balance-baseline.json`", which the gate does not do: `route-choice.js` compares the stop-search

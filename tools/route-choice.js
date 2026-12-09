@@ -14,6 +14,9 @@
  *   node tools/route-choice.js --hours=2 --legacy-margins       # old 1.5×/3×/4× margins too
  *   node tools/route-choice.js --hours=2 --legacy-margins --legacy-reserve  # the whole old policy
  *
+ * Condition (c) is printed as a verdict from the worst clock. `first subsidy won` is left out of
+ * that worst clock (see the loop below) but stays in the JSON `clocks.deltas` as a diagnostic.
+ *
  * The stop search prices the five busiest routes, at most every 30 s, and only for a
  * projected gain of 10 % or more: pricing every city on every route every ten seconds
  * is unbounded and would dominate the run. It prices with Game.addStopInfo(), so a
@@ -86,15 +89,29 @@ const reordered = first(composed).filter(
 ).length;
 const overlap = jaccard(paired, composed);
 
+// Condition (c) judges build speed, so every clock it judges has to time a build. `first subsidy
+// won` does not: it is the first coincidence between a re-rolled offer and a route the bot opens
+// anyway, both bots win the same three in six hours, and 92–93 % of offers expire (see the plan's
+// Subsidy clock audit). It stays in the JSON as a diagnostic but cannot fail the gate.
+const UNJUDGED = new Set(["first subsidy won"]);
+const PASS_PCT = 25;
+
 const clockDeltas = {};
 let maxAbs = 0;
+let worstClock = null;
 for (const [id, at] of twoCity.milestones) {
   if (!search.milestones.has(id)) continue;
   const other = search.milestones.get(id);
   const pct = at > 0 ? ((other - at) / at) * 100 : 0;
   clockDeltas[id] = Math.round(pct * 10) / 10;
-  if (Math.abs(pct) > maxAbs) maxAbs = Math.abs(pct);
+  if (UNJUDGED.has(id)) continue;
+  if (Math.abs(pct) > maxAbs) {
+    maxAbs = Math.abs(pct);
+    worstClock = id;
+  }
 }
+const worstPct = Math.round(maxAbs * 10) / 10;
+const cPass = maxAbs <= PASS_PCT;
 
 // Left unspent when the run ends: near zero means the fleet budget was the binding constraint.
 const budget = (result) => Math.round(result.fleetBudget * 100) / 100;
@@ -112,7 +129,8 @@ const report = {
     stopSearch: { opened: composed.length, fleetBudget: budget(search), first12: first(composed) },
   },
   divergence: { multiStop, reordered, jaccard: Math.round(overlap * 1000) / 1000 },
-  clocks: { maxAbsPct: Math.round(maxAbs * 10) / 10, deltas: clockDeltas },
+  clocks: { maxAbsPct: worstPct, worstClock, unjudged: [...UNJUDGED], deltas: clockDeltas },
+  verdict: { a: multiStop >= 3, b: overlap <= 0.8, c: cPass },
 };
 
 const clock = (secondsAway) => {
@@ -156,13 +174,23 @@ if (json) {
 
   console.log("\npacing vs the two-city bot");
   for (const [id, pct] of Object.entries(clockDeltas)) {
-    console.log(`  ${id.padEnd(28)} ${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`);
+    console.log(
+      `  ${id.padEnd(28)} ${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%${UNJUDGED.has(id) ? "  (not judged)" : ""}`
+    );
   }
-  console.log(`  worst               ±${maxAbs.toFixed(1)}%`);
+  console.log(
+    `  ${"worst".padEnd(28)} ±${worstPct.toFixed(1)}%${worstClock ? `  (${worstClock})` : ""}`
+  );
 
   console.log("\ngate");
   console.log(`  a  ${multiStop >= 3 ? "pass" : "FAIL"}  ${multiStop}/12 routes with 3+ stops in a reordered order`);
   console.log(`  b  ${overlap <= 0.8 ? "pass" : "FAIL"}  overlap ${overlap.toFixed(3)} (needs ≤ 0.800)`);
+  const unjudged = Object.keys(clockDeltas).filter((id) => UNJUDGED.has(id));
+  console.log(
+    `  c  ${cPass ? "pass" : "FAIL"}  worst ${worstClock ? `"${worstClock}" ` : ""}` +
+      `±${worstPct.toFixed(1)}% (needs ≤ ${PASS_PCT}%` +
+      `${unjudged.length ? `; ${unjudged.join(", ")} not judged` : ""})`
+  );
   if (!supported) {
     console.log("  both fail for the same reason: stops do not exist yet. Slice 1, then Task 1.7.");
   }
