@@ -583,11 +583,28 @@ one tick past the loop, so a six-hour run's last table row is 4 h. The run itsel
 - `tests/fixtures/balance-baseline.json` and `route-baseline.json` were captured with the old rule.
   They stay as the pre-mechanic parity references; absolute pacing before and after this bot change
   should not be subtracted from one another.
-- **3.2** Extend `routeHints` with two sentences: "Riga sees a vehicle every 4 min — its rating is
-  falling" and "this leg is slow for its distance, so it pays 78 %".
+- **3.2 Status:** done, 2026-12-08. `routeHints` gained two plain sentences, under the existing
+  supply, glut and rival hints (cap 3 → 4):
+  - *service gap* — `Rotterdam gets a vehicle every 6 min — its rating is falling. Add a vehicle to
+    call more often.` It names the stop that waits longest and only speaks when the rating is
+    already under 0.7 and the gap is 90 s or more; "falling" is printed only when the rating would
+    be lower a minute from now with no call, otherwise "low".
+  - *refit* — `On Rotterdam → Chicago a Lorry keeps 75% of the price — a Road Train keeps 82%.` It
+    fires only when a better vehicle is researched and worth at least 5 pp on the worst leg.
+  The planned sentence ("this leg is slow for its distance, so it pays 78 %") is not what the
+  mechanic does: `paymentDecay` divides the leg's travel time by `4 × km / slowest`, so the share
+  is `1 − speed₀ / (4 × speed)` — a constant per vehicle tier. Every leg of a lorry line prints 75 %,
+  and a hint that says the same thing on every card is noise. The number that changes a decision is
+  the one a faster vehicle would keep, so that is the sentence that shipped.
+  Cost: the visit gap is one `routeInfo` per line per network change, cached in `paceCache` and
+  cleared by `invalidateLoaders()` with the loader count, because the card asks on every 0.4 s
+  refresh.
 - **3.3** Office managers: `routePlanner` may add a stop to an existing route when that beats a new
   line, and `networkDirector` may drop a stop. Only if Slice 1's gate showed real separation.
-- **3.4** README: one paragraph and one row in the TTD comparison table.
+- **3.4 Status:** done, 2026-12-08. README: two new *How it works* bullets (a line is a loop and
+  the order matters; stations have a rating), one sentence on transit decay under "Income is a
+  timetable", three new rows in the TTD table (route orders, station ratings, speed setting the
+  price), and the *not modelled* row no longer says "lines are point to point".
 
 ## Appendix A — deferred features (kept for reference)
 
@@ -973,6 +990,15 @@ The review itself changed no behaviour. Findings 3–5 were applied on 2026-12-0
 behaviour from the review remains; finding 1 was corrected by measurement in **Margin attribution**.
 
 ## Verification log
+
+- **Slice 3.2 and 3.4, player hints and README** 2026-12-08 — `routeHints` explains a falling
+  rating in words a new player can act on (`Rotterdam gets a vehicle every 6 min — its rating is
+  falling. Add a vehicle to call more often.`) and names the refit that would keep more of a load's
+  price (`On Rotterdam → Chicago a Lorry keeps 75% of the price — a Road Train keeps 82%.`). Both
+  are gated, capped and cached; see 3.2 above for the thresholds. The planned "this leg is slow for
+  its distance" number is tier-only and identical on every leg, so the shipped sentence compares
+  tiers instead. 53 tests pass (7 new in `tests/hints.test.js`). README gained the loop, rating and
+  decay paragraphs plus three TTD rows. No gameplay, knob, bot or sim number changed.
 
 - **(c) is computed, 2 h and 6 h re-run** 2026-12-08 — `tools/route-choice.js` now takes the worst
   clock and prints `c pass` / `c FAIL` beside (a) and (b), with `first subsidy won` excluded from

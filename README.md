@@ -14,6 +14,14 @@ better freight, and let the network keep earning while you are away.
   well, steel mill, refinery, food plant or factory. A line only hauls what its two ends actually
   trade — grain and livestock to a food plant, iron ore and coal to a steel mill, steel to a
   factory, food, fuel and goods into cities. You open the line; the chain decides the cargo.
+- **A line is a loop, and the order matters.** A line holds two to five stops, and every vehicle calls at
+each one in order. A stop loads only cargo that a later stop wants, and a load pays for the distance it
+really rides, so a short well-ordered loop beats a long one that carries air. On the line card, a survey
+prices a new stop before you pay for it, `↑ ↓` move a stop and `✕` drops one.
+- **Stations have a rating.** Every call lifts a city's rating and every quiet minute lowers it; three
+minutes without a vehicle takes it back down. The rating scales each payment between 74% and 100%, so a
+line that calls often earns more per load than one that visits twice an hour. The line card says why a
+rating slipped, in plain words.
 - **Every city also trades passengers.** Each city makes people at a rate set by its market size,
   and every city takes them, so two towns with nothing industrial in common are still worth
   linking. Freight goes first; passengers fill the vehicle when there is no freight to carry. The
@@ -30,7 +38,9 @@ better freight, and let the network keep earning while you are away.
   thing on the board.
 - **Income is a timetable, not a rate.** Each vehicle loads at the dock (until full or 20 seconds),
   covers the real great-circle distance at its own speed, and only pays when it arrives. Longer
-  hauls pay more per unit and take longer, so a slow lorry on a long run can lose to a fast one.
+  hauls pay more per unit and take longer, so a slow lorry on a long run can lose to a fast one. A
+  load also keeps less of its price the longer it spends on the road, measured against the slowest
+  vehicle in the game, so a faster fleet keeps more of every payment.
 - **Demand moves the price.** Every delivery floods that market; the price falls until the surplus
   clears, so spreading cargo across cities beats dumping everything into one.
 - **Rivals take the lanes you ignore.** Three hauliers creep onto lanes you do not serve and skim
@@ -66,10 +76,13 @@ Tycoon Deluxe economy:
 | Town growth and local authority rating | cities whose market grows with every delivery, permanently |
 | Passengers and mail | passengers made by every city, and the backhaul when there is no freight |
 | Subsidies | timed lane subsidies: a cash bonus plus a 35% rate boost |
+| Route orders and waypoints | a line is a loop of two to five ordered stops; a stop loads only what a later stop takes |
+| Station ratings | a rating per city that rises with calls, fades in three minutes and scales every payment |
+| Vehicle speed setting the price | a load loses part of its value in transit, measured against the slowest vehicle |
 | Cargo payment rates by distance and speed | distance-scaled prices, market pressure, longer hauls pay more per unit |
 | AI competitors | three rival hauliers skimming lanes you do not serve |
 | Vehicle running costs, breakdowns, reliability | **not modelled** — this is an idle game, so income never goes negative |
-| Signals, terrain, tunnels, station building | **not modelled** — distance is great-circle and lines are point to point |
+| Signals, terrain, tunnels, station building | **not modelled** — distance is great-circle and a line is a loop of up to five stops |
 
 ## The map
 

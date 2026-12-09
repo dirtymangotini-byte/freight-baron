@@ -298,6 +298,8 @@
   // Vehicles already loading one cargo from a city, across every line it serves.
   // Cached until the network changes, because the UI asks for it every frame.
   let loaderCache = null;
+  // Seconds between calls at a city, built from the same walk and cleared with it.
+  let paceCache = null;
 
   function loadersFrom(cityId, cargoId) {
     if (!loaderCache) {
@@ -319,7 +321,35 @@
 
   function invalidateLoaders() {
     loaderCache = null;
+    paceCache = null;
     legCache = new WeakMap();
+  }
+
+  // How often the network calls at a city: every line that serves it, by vehicles per cycle.
+  // Cached with the loader count, because a card asks for it on every 0.4 s refresh and a
+  // per-stop walk of the whole network would be the most expensive thing on the page.
+  function stationGap(cityId) {
+    if (!paceCache) {
+      paceCache = new Map();
+      for (const route of state.routes) {
+        const count = route.vehicles.length;
+        if (!count) continue;
+        const info = routeInfo(route);
+        if (!info || !(info.cycle > 0)) continue;
+        const calls = count / info.cycle;
+        for (const id of stopsOf(route)) paceCache.set(id, (paceCache.get(id) || 0) + calls);
+      }
+    }
+    const calls = paceCache.get(cityId) || 0;
+    return calls > 0 ? 1 / calls : null;
+  }
+
+  // "every 45 s", "every 6 min", "every 2.5 h" — a gap a new player can picture.
+  function gapWords(seconds) {
+    const total = Math.max(1, Math.round(seconds));
+    if (total < 90) return `every ${total} s`;
+    if (total < 5400) return `every ${Math.round(total / 60)} min`;
+    return `every ${(total / 3600).toFixed(1)} h`;
   }
 
   // How much a lane can actually fill a vehicle with, given what the producer made lately.
@@ -532,7 +562,53 @@
     }
 
     if (!hints.length && info.count === 0) hints.push("No vehicles on this line yet.");
-    return hints.slice(0, 3);
+
+    // Why a rating falls: the stop that waits longest between calls. Only when the rating
+    // has already slipped, so a fresh line is not told off before anyone has driven it.
+    let thinnest = null;
+    for (const cityId of info.stops) {
+      const rating = stationRating(cityId, state.playtime);
+      if (rating >= 0.7) continue;
+      const gap = stationGap(cityId);
+      if (gap === null || gap < 90) continue;
+      if (!thinnest || gap > thinnest.gap) thinnest = { cityId, gap, rating };
+    }
+    if (thinnest) {
+      // "Falling" only when the rating would be lower a minute from now with no call.
+      const falling = stationRating(thinnest.cityId, state.playtime + 60) < thinnest.rating;
+      hints.push(
+        `${town(thinnest.cityId).name} gets a vehicle ${gapWords(thinnest.gap)} — its rating is ${
+          falling ? "falling" : "low"
+        }. Add a vehicle to call more often.`
+      );
+    }
+
+    // Why a refit pays: the shortest leg loses the most of its price to handling and slow
+    // hauling, and the best vehicle you have researched keeps more of it.
+    const better = bestTierIndex();
+    if (info.count > 0 && better > tierIndex) {
+      let worst = null;
+      for (let i = 0; i < info.stops.length; i += 1) {
+        const km = legKm(route, i);
+        if (!(km > 0)) continue;
+        const keep = paymentDecay(km, legSeconds(tierIndex, km));
+        if (!worst || keep < worst.keep) {
+          worst = { from: info.stops[i], to: info.stops[(i + 1) % info.stops.length], km, keep };
+        }
+      }
+      if (worst) {
+        const betterKeep = paymentDecay(worst.km, legSeconds(better, worst.km));
+        if (betterKeep - worst.keep >= 0.05) {
+          hints.push(
+            `On ${town(worst.from).name} → ${town(worst.to).name} a ${tierName} keeps ${Math.round(
+              worst.keep * 100
+            )}% of the price — a ${TIERS[better].name} keeps ${Math.round(betterKeep * 100)}%.`
+          );
+        }
+      }
+    }
+
+    return hints.slice(0, 4);
   }
 
   function incomePerSecond() {
