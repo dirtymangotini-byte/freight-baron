@@ -142,9 +142,9 @@ number. That is what lets a new APK install over the old one; an uninstall would
 it. Neither the key file nor its passwords are in the tree: the workflow decodes
 `ANDROID_KEYSTORE_BASE64` into `android/keystore/` and passes `ANDROID_KEYSTORE_PASSWORD` and
 `ANDROID_KEY_PASSWORD` to Gradle, failing with a named error when one is missing (see
-[android/keystore/README.md](android/keystore/README.md) to set them). Builds published before
-that key existed were signed per-run, so moving from one of those to a current build needs a single
-uninstall — export your save first.
+[android/keystore/README.md](android/keystore/README.md) to set them). The key was replaced on
+2026-12-09 because the older one's password was lost, so an app installed from a build before that
+date needs one uninstall (export the save first); builds since then install over each other.
 
 `.github/workflows/android.yml` runs on every push that touches the game or `android/**`:
 
