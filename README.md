@@ -55,9 +55,9 @@ rating slipped, in plain words.
   permanent shares (+8% freight rates each) and resets lines, cash and research. Shares pay for
   the office — Line Manager, Traffic Manager, Research Director, Route Planner and Network
   Director — and managers keep running the network after the next float.
-- **Idle.** The simulation runs off real time, so a closed tab still earns — up to 4 hours at 60%
-  efficiency, reported on your return. A tab or Android app left in the background earns the same
-  way once you come back to it.
+- **Idle.** The simulation runs off real time, so a closed tab still earns — 60% of your income,
+  paid for up to 4 hours, with a note on your return saying how long was paid and what it earned.
+  A tab or Android app left in the background earns the same way once you come back to it.
 
 Progress saves to `localStorage` every five seconds and whenever the page is hidden. The Ledger's
 **Export save** copies one paste-ready line and **Import save** restores it — worth doing before

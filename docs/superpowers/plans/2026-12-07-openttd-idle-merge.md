@@ -606,6 +606,40 @@ one tick past the loop, so a six-hour run's last table row is 4 h. The run itsel
   timetable", three new rows in the TTD table (route orders, station ratings, speed setting the
   price), and the *not modelled* row no longer says "lines are point to point".
 
+**Player polish, second pass — review 2026-12-08.** Read `assets/game.js`, `assets/ui.js`,
+`index.html`, `assets/styles.css` and the README against the two genres. Gaps that were fixed, in
+rank order of what they cost a new player:
+
+1. **Cargo waiting was invisible** (first ten minutes, OpenTTD). A station's stock exists in
+   `state.stocks` but no screen showed it, so a vehicle sitting at a dock had no visible reason.
+   `Game.dockStock(cityId, cargoId)` now feeds the stop row: `Food → Chicago · 128 waiting ·
+   $0.58/s · steady`, or `dock empty`.
+2. **The away report lied about the pay rate** (first ten minutes, idle). `showOfflineReport`
+   printed `Efficiency = capped / seconds`, which reads 100 % for any trip under four hours, while
+   `creditAway` pays 60 % of income. The rows are now *Time away · Time paid for · Pay rate (60 % of
+   income) · Earned*, and the note says the rate and the cap in one sentence.
+3. **The one button went stale and said nothing useful when broke** (first hour, idle). The
+   "Best buy" label was built when the panel rendered, so with cash at $5 it still offered a $276
+   lorry. It now reads `⚡ Best buy · $271 more in about 50s`, and `syncQuickBar()` rebuilds it at
+   the moment the answer changes instead of on every frame — picking the best buy walks every line.
+4. **No next goal on the panel the player uses** (first hour, idle). Milestones were only in the
+   Ledger. `Game.nextMilestone()` feeds a line under the quick bar: `Next goal · Run ten lines at
+   once. +1% rates`, or "Every goal on the board is earned."
+
+**Left for the owner — these need a design or balance decision.**
+
+- **Loans and running costs** (OpenTTD's company money). Recommendation: keep them out. The plan's
+  Appendix A already treats upkeep as punishment for an idle audience, and no run has hit a dead
+  end yet; a loan is the fix if one ever does.
+- **Ships, and a second transport class below rail.** Recommendation: skip. The ten tiers already
+  read as road → rail → air → future, and adding a class changes `TIERS` and every pacing row.
+- **Automation before the first float.** Managers cost shares, so the first hour has none.
+  Recommendation: keep — it is the reward for the first IPO — but if play says the first hour is
+  too manual, a cheap first manager is a balance change, not a UI one.
+- **A first-run explanation of the map.** Recommendation: none yet; the empty state names a start
+  and the hints explain a running line. If play says the opening screen is unclear, a one-time
+  welcome panel is the next UI step, and it needs copy from the owner.
+
 ## Appendix A — deferred features (kept for reference)
 
 Not in this plan. Revisit only if Slice 1+2 show the network is fun and the game still feels thin
@@ -990,6 +1024,16 @@ The review itself changed no behaviour. Findings 3–5 were applied on 2026-12-0
 behaviour from the review remains; finding 1 was corrected by measurement in **Margin attribution**.
 
 ## Verification log
+
+- **Player polish, second pass** 2026-12-08 — review of the whole game against OpenTTD and idle
+  fundamentals, then four clarity fixes: dock stock on every stop row, an away report that says
+  "60 % of income" instead of a 100 % "efficiency", a quick bar that follows cash
+  (`$271 more in about 50s`) and a next-goal line from `Game.nextMilestone()`. 58 tests pass
+  (5 new in `tests/feedback.test.js`). Checked in the browser at 1280×900 and 360 px: no horizontal
+  overflow, the goal line fits the card (327 of 331 px at 360), buttons stay 44 px, the stop row
+  reads `Goods → Seoul · 240 waiting · $2.59/s · steady`, and the away modal shows `Pay rate 60 %
+  of income`. Loans, ships, early automation and a welcome screen are written up as owner
+  decisions. No gate, bot, sim or balance number touched.
 
 - **Slice 3.2 and 3.4, player hints and README** 2026-12-08 — `routeHints` explains a falling
   rating in words a new player can act on (`Rotterdam gets a vehicle every 6 min — its rating is

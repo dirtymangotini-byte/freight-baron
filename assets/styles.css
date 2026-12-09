@@ -1425,14 +1425,28 @@ button {
   color: #fff;
 }
 
-/* One-tap "best buy" above the line list. */
+/* One-tap "best buy" above the line list, and the goal under it. */
 .quick-bar {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
 .quick-bar .btn {
   flex: 1;
+}
+
+.next-goal {
+  flex-basis: 100%;
+  margin: 0 2px;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.next-goal b {
+  color: var(--gold-2);
+  font-weight: 600;
 }
 
 /* Phone counterpart to the map chip: the counts get their own thin line under

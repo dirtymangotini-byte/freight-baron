@@ -238,6 +238,14 @@
     return 1 + CONFIG.prestigeShareBonus * state.shares;
   }
 
+  // The first goal on the board not yet earned, for the panel that says what to do next.
+  function nextMilestone() {
+    for (const milestone of MILESTONES) {
+      if (!state.milestones[milestone.id]) return milestone;
+    }
+    return null;
+  }
+
   function milestoneMultiplier() {
     let bonus = 0;
     for (const milestone of MILESTONES) {
@@ -342,6 +350,25 @@
     }
     const calls = paceCache.get(cityId) || 0;
     return calls > 0 ? 1 / calls : null;
+  }
+
+  // What a city has to sell. Freight first, then people, exactly as a vehicle loads.
+  function outgoingCargo(cityId) {
+    const industry = industryOf(cityId);
+    return industry ? industry.produces : "passengers";
+  }
+
+  // Units sitting on a dock right now: the industry's stock, or the queue of people.
+  // Zero means a vehicle that calls there has nothing to take and will wait.
+  function dockStock(cityId, cargoId) {
+    const cargo = cargoId || outgoingCargo(cityId);
+    if (!cargo) return 0;
+    if (cargo === "passengers") {
+      const entry = state.passengers[cityId];
+      return Math.max(0, Math.floor(entry ? entry.pool : 0));
+    }
+    const stock = state.stocks[cityId];
+    return stock ? Math.max(0, Math.floor(stock.output)) : 0;
   }
 
   // "every 45 s", "every 6 min", "every 2.5 h" — a gap a new player can picture.
@@ -2150,6 +2177,9 @@
     stationRating,
     stationFactor,
     recordCall,
+    dockStock,
+    outgoingCargo,
+    nextMilestone,
     addStopInfo,
     stopSuggestion,
     addStop,

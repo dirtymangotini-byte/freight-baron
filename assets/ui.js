@@ -845,9 +845,12 @@
         ? `${cargoIcon(pick.cargo)} ${cargoName(pick.cargo)} → ${Game.town(stops[pick.toIndex]).name}`
         : "nothing to load";
       const rating = Game.stationRating(cityId, Game.state.playtime).toFixed(2);
+      // What is on the dock right now, so a waiting vehicle has a visible reason.
+      const waiting = Game.dockStock(cityId, pick ? pick.cargo : null);
+      const dock = waiting > 0 ? `${waiting} waiting` : "dock empty";
       return `<li class="stop-row" data-testid="stop-row">
         <span class="stop-index">${index + 1}</span>
-        <span class="stop-name">${station.name}<em title="Station rating ${rating}">${cargo} · ${perSecond(
+        <span class="stop-name">${station.name}<em title="Station rating ${rating}">${cargo} · ${dock} · ${perSecond(
           leg ? leg.rate : 0
         )} · ${ratingWord(cityId)}</em></span>
         <span class="stop-actions">
@@ -994,6 +997,7 @@
           )}</b>.` : ""}
         </div>${tierBanner()}`;
       routeRefs.clear();
+      quickLabel = null;
       networkOrder = [];
       return;
     }
@@ -1008,9 +1012,8 @@
     panel.innerHTML =
       subsidyCard() +
       `<div class="quick-bar">
-        <button class="btn btn-small" type="button" data-action="best-buy">${
-          best ? `⚡ Best buy · ${TIERS[best.tier].name} ${money(best.cost)}` : "⚡ Best buy · nothing affordable"
-        }</button>
+        <button class="btn btn-small" type="button" data-action="best-buy">${bestBuyLabel(best)}</button>
+        ${nextGoalLine()}
       </div>` +
       `<div class="section-label"><span>${routes.length} line${routes.length === 1 ? "" : "s"} · <span data-average>${perSecond(
         Game.incomePerSecond()
@@ -1036,6 +1039,10 @@
         boost: card.querySelector(".route-boost"),
       });
     }
+    const buyButton = panel.querySelector('[data-action="best-buy"]');
+    quickLabel = buyButton
+      ? { button: buyButton, label: buyButton.textContent, cost: best ? best.cost : null }
+      : null;
     for (const refs of routeRefs.values()) syncStopFee(refs.add);
     networkOrder = routes.map((route) => route.id);
     watchCards(panel);
@@ -1050,6 +1057,60 @@
     const known = routes.filter((route) => index.has(route.id)).sort((a, b) => index.get(a.id) - index.get(b.id));
     const fresh = routes.filter((route) => !index.has(route.id)).sort(byRate);
     return [...fresh, ...known];
+  }
+
+  // The cheapest vehicle on the board, whether or not it is affordable: the number a
+  // player waiting for cash needs, and the one "nothing affordable" used to hide.
+  function nextBuy() {
+    let cheapest = null;
+    for (const route of Game.state.routes) {
+      const buy = Game.buyInfo(route.id);
+      if (!buy.ok || !buy.cost) continue;
+      if (!cheapest || buy.cost < cheapest.cost) cheapest = { cost: buy.cost, tier: buy.tier };
+    }
+    return cheapest;
+  }
+
+  function waitWords(need) {
+    if (!(need > 0)) return "ready now";
+    const income = Game.incomePerSecond();
+    if (!(income > 0)) return "waiting for income";
+    return `in about ${duration(need / income)}`;
+  }
+
+  // The one button either names the best purchase or says what it is waiting for.
+  function bestBuyLabel(best) {
+    if (best) return `⚡ Best buy · ${TIERS[best.tier].name} ${money(best.cost)}`;
+    if (!Game.state.routes.length) return "⚡ Best buy · open a line first";
+    const next = nextBuy();
+    if (!next) return "⚡ Best buy · nothing to buy";
+    const need = Math.max(0, next.cost - Game.state.cash);
+    if (need < 1) return `⚡ Best buy · ${TIERS[next.tier].name} ${money(next.cost)}`;
+    return `⚡ Best buy · ${money(need)} more ${waitWords(need)}`;
+  }
+
+  // The quick bar's text depends on cash, which moves every tick. It is only rebuilt when
+  // the answer changes — a buy becomes affordable, or one no longer is — because picking
+  // the best buy walks every line and must not run on every frame.
+  let quickLabel = null;
+
+  function syncQuickBar() {
+    if (!quickLabel || !quickLabel.button.isConnected) return;
+    const cash = Game.state.cash;
+    if (quickLabel.cost !== null) {
+      if (cash < quickLabel.cost) renderNetwork();
+      return;
+    }
+    if (!Game.state.routes.length) return;
+    const next = nextBuy();
+    if (next && cash >= next.cost) renderNetwork();
+  }
+
+  // The next permanent goal, on the panel a player actually looks at.
+  function nextGoalLine() {
+    const goal = Game.nextMilestone();
+    if (!goal) return `<p class="next-goal">Every goal on the board is earned.</p>`;
+    return `<p class="next-goal">Next goal · ${goal.desc} <b>+${Math.round(goal.bonus * 100)}%</b> rates</p>`;
   }
 
   // The line whose next vehicle buys the most income per dollar.
@@ -1501,7 +1562,15 @@
   function buyBestLine() {
     const best = bestBuyCandidates();
     if (!best) {
-      toast("Nothing affordable yet.", "bad");
+      const next = nextBuy();
+      toast(
+        next
+          ? `Nothing affordable yet — ${money(Math.max(0, next.cost - Game.state.cash))} more for the next ${
+              TIERS[next.tier].name
+            }, ${waitWords(next.cost - Game.state.cash)}.`
+          : "Open a line first — then there is something to buy.",
+        "bad"
+      );
       return;
     }
     handleResult(Game.buyVehicle(best.routeId), "light");
@@ -1689,16 +1758,20 @@
       title: "Your fleet kept running",
       body: `<div class="rows">
           <div class="row"><span>Time away</span><strong>${duration(report.seconds)}</strong></div>
-          <div class="row"><span>Credited</span><strong>${duration(report.capped)}</strong></div>
-          <div class="row"><span>Efficiency</span><strong>${Math.round(
-            (report.capped / Math.max(1, report.seconds)) * 100
-          )}%</strong></div>
-          <div class="row"><span>Delivered</span><strong>${money(report.earned)}</strong></div>
+          <div class="row"><span>Time paid for</span><strong>${duration(report.capped)}</strong></div>
+          <div class="row"><span>Pay rate</span><strong>${Math.round(
+            report.efficiency * 100
+          )}% of income</strong></div>
+          <div class="row"><span>Earned</span><strong>${money(report.earned)}</strong></div>
         </div>
         <p class="modal-note">${
           capped
-            ? `Away time is capped at ${duration(CONFIG.offlineCapSeconds)}, so part of this trip is uncredited.`
-            : `Away time is capped at ${duration(CONFIG.offlineCapSeconds)}.`
+            ? `Away time is paid at ${Math.round(
+                report.efficiency * 100
+              )}% of income, up to ${duration(CONFIG.offlineCapSeconds)}. This trip went past the cap, so the rest is not paid.`
+            : `Away time is paid at ${Math.round(
+                report.efficiency * 100
+              )}% of income, up to ${duration(CONFIG.offlineCapSeconds)}.`
         }</p>`,
       actions: [{ label: "Back to work", variant: "primary" }],
     });
@@ -1982,6 +2055,7 @@
       if (cardClock >= 0.4) {
         cardClock = 0;
         syncCards();
+        if (activeTab === "network") syncQuickBar();
       }
       arrivalClock += dt;
       if (arrivalClock >= 1.5) {
