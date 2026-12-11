@@ -111,8 +111,9 @@
   function toast(message, kind) {
     const host = $("#toasts");
     if (!host) return;
-    // A phone has no room for a stack of pills over the cards: keep one.
-    if (narrowScreen.matches) host.querySelectorAll(".toast").forEach((old) => old.remove());
+    // One banner at a time: a stack would push the newest one down the chart and
+    // leave the older, fading one showing the header through it. Newest wins.
+    host.querySelectorAll(".toast").forEach((old) => old.remove());
     const node = document.createElement("div");
     node.className = `toast${kind === "bad" ? " is-bad" : kind === "good" ? " is-good" : ""}`;
     node.textContent = message;
@@ -120,7 +121,7 @@
     setTimeout(() => {
       node.style.transition = "opacity .25s, transform .25s";
       node.style.opacity = "0";
-      node.style.transform = "translateY(6px)";
+      node.style.transform = "translateY(-6px)";
       setTimeout(() => node.remove(), 260);
     }, 2400);
   }

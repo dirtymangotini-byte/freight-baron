@@ -180,9 +180,16 @@ Three moves, all cheap:
 1. The chart folds: height + opacity, 160ms, `ease-out`. One property, no layout thrash on
    the scroll area because the chart has a fixed height when open.
 2. A button that is pressed moves down 1px, 80ms.
-3. A toast rises 6px and fades, 160ms.
+3. A toast drops 6px into place and fades out, 160ms.
 
 Nothing animates on a price change. The `prefers-reduced-motion` rule kills all three.
+
+**Where a message goes.** A toast is a full-width banner at the top of the screen, as tall
+as the chart header it covers (48 px, 56 px on a phone). It used to float above the bottom
+rail, where it hid the last row of the card at the foot of the deck for a few seconds. The
+chart is the one band that is never a docket, so a message sits there on every tab, with the
+chart folded or open, and no docket row is ever covered. On a wide screen the banner keeps to
+the chart column, because the dockets sit beside it there.
 
 ---
 
