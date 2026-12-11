@@ -1061,18 +1061,10 @@
     const routes = orderRoutes([...Game.state.routes]);
 
     if (!routes.length) {
-      const opening = bestManualOpening();
+      // One short line only: the amber rail is the instruction, this says why the board is empty.
       panel.innerHTML = `${subsidyCard()}
-        <div class="blank">
-          <h3>Your company owns nothing yet</h3>
-          <p>Tap a port on the chart that makes something — a farm, mine, well or factory — then the
-          port that wants its cargo. Two big cities with no industry work too: people always travel.</p>
-          ${opening
-        ? `<p>Best first line: <b>${opening.a.name} → ${opening.b.name}</b> for about <b>${money(
-            opening.info.total
-          )}</b>.</p>`
-        : ""}
-        </div>${fleetDocket()}`;
+        <div class="blank"><p>No lines yet — tap a port.</p></div>
+        ${fleetDocket()}`;
       routeRefs.clear();
       networkOrder = [];
       renderDock();
@@ -1530,7 +1522,7 @@
         </div>
         <p class="line-specs">Export copies one paste-ready line. Keep it safe before you reinstall the app.</p>
         <div class="line-actions">
-          <button class="btn btn-kill" type="button" data-action="erase-save">Erase this save</button>
+          <button class="btn btn-danger btn-block" type="button" data-action="erase-save">Erase this save</button>
         </div>
       </article>
 
