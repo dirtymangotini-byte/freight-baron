@@ -9,6 +9,40 @@
   const $ = (selector) => document.querySelector(selector);
   // Every figure on screen comes from one formatter, so cash, prices and rates agree.
   const { money, price, perSecond, formatKm, duration, waitWords } = global.FB_FORMAT;
+  const Dock = global.FB_DOCK;
+
+  // Port codes, the way a port paints them on a container. Display only: no save or
+  // game data knows about them.
+  const PORT_CODES = {
+    rotterdam: "NLRTM",
+    moscow: "RUMOW",
+    "new-york": "USNYC",
+    chicago: "USCHI",
+    "los-angeles": "USLAX",
+    "sao-paulo": "BRSAO",
+    santiago: "CLSCL",
+    lagos: "NGLOS",
+    nairobi: "KENBO",
+    johannesburg: "ZAJNB",
+    dubai: "AEDXB",
+    singapore: "SGSIN",
+    shanghai: "CNSHA",
+    tokyo: "JPTYO",
+    perth: "AUPER",
+    sydney: "AUSYD",
+    istanbul: "TRIST",
+    cairo: "EGCAI",
+    mumbai: "INBOM",
+    "hong-kong": "HKHKG",
+    seoul: "KRSEL",
+    jakarta: "IDJKT",
+    auckland: "NZAKL",
+    vancouver: "CAVAN",
+    "mexico-city": "MXMEX",
+    houston: "USHOU",
+    lima: "PELIM",
+    "buenos-aires": "ARBUE",
+  };
   const narrowScreen = global.matchMedia
     ? global.matchMedia("(max-width: 900px)")
     : { matches: false };
@@ -58,6 +92,18 @@
   function cityType(city) {
     if (city.industry) return INDUSTRIES[city.industry];
     return { name: "Market", icon: "🏙️" };
+  }
+
+  function portCode(id) {
+    if (PORT_CODES[id]) return PORT_CODES[id];
+    const town = Game.town(id);
+    return (town ? town.name : id).replace(/[^a-z]/gi, "").slice(0, 4).toUpperCase();
+  }
+
+  // LINE 03: the docket number, taken from the route's own id so it never changes.
+  function lineNumber(route) {
+    const digits = String(route.id).replace(/\D/g, "");
+    return digits ? digits.padStart(2, "0") : "01";
   }
 
   /* -------------------------------------------------------------- toasts */
@@ -372,14 +418,14 @@
     if (selectedTown) {
       const t = Game.town(selectedTown);
       hint.innerHTML = narrowScreen.matches
-        ? `<strong>${t.name}</strong> → tap another city.`
-        : `<strong>${t.name}</strong> selected — click another city for a line.`;
+        ? `<strong>${t.name}</strong> → tap another port.`
+        : `<strong>${t.name}</strong> selected — click another port for a line.`;
       hint.classList.add("is-armed");
     } else if (Game.state.routes.length === 0) {
-      hint.innerHTML = `${verb} a city, or use + New line.`;
+      hint.innerHTML = `${verb} a port, or use + Line.`;
       hint.classList.remove("is-armed");
     } else {
-      hint.innerHTML = `${verb} a city to add a link.`;
+      hint.innerHTML = `${verb} a port to start a line.`;
       hint.classList.remove("is-armed");
     }
 
@@ -440,10 +486,14 @@
 
   function setMapFolded(folded, remember) {
     mapFolded = !!folded;
-    const panel = document.querySelector(".map-panel");
-    if (panel) panel.classList.toggle("is-collapsed", mapFolded);
-    for (const button of [$("#btn-map-hide"), $("#btn-map-show")]) {
-      if (button) button.setAttribute("aria-expanded", String(!mapFolded));
+    const chart = $(".chart");
+    if (chart) chart.classList.toggle("is-folded", mapFolded);
+    const button = $("#btn-chart-fold");
+    if (button) {
+      button.setAttribute("aria-expanded", String(!mapFolded));
+      button.textContent = mapFolded ? "▸" : "▾";
+      button.setAttribute("aria-label", mapFolded ? "Show the world chart" : "Hide the world chart");
+      button.title = mapFolded ? "Show the chart" : "Hide the chart";
     }
     // Labels are placed from real rectangles, so the map is redrawn when it returns.
     const towns = $("#map-towns");
@@ -520,7 +570,7 @@
   // choosing between. One row, scrollable sideways when five cities are in reach.
   function openTownChooser(candidates) {
     closeChooser();
-    const host = $(".map-wrap");
+    const host = $(".chart-body");
     if (!host) return;
     const rows = candidates
       .slice(0, 5)
@@ -733,29 +783,34 @@
 
   /* ------------------------------------------------------ network panel */
 
-  function tierBanner() {
+  // The fleet in service, printed as its own docket at the foot of the board.
+  function fleetDocket() {
     const tier = TIERS[Game.bestTierIndex()];
     const multiplier = Game.globalMultiplier();
-    return `<div class="section-label">Fleet</div>
-      <div class="route-card card-tight">
-        <div class="fleet-line">
-          <span class="chip"><span class="chip-icon">${tier.icon}</span>${tier.name}</span>
-          <span class="route-spec">${money(tier.cost)} · ${tier.capacity} units · ${tier.speed} km/s</span>
-        </div>
-        <p class="route-note">Freight rate multiplier ×${multiplier.toFixed(2)} · research and shares both count.</p>
-      </div>`;
+    return `<article class="docket is-quiet">
+      <div class="docket-strip">
+        <span class="line-no">FLEET</span>
+        <span class="line-ports">${tier.capacity} units · ${tier.speed} km/s</span>
+        <span class="stamp is-muted">×${multiplier.toFixed(2)}</span>
+      </div>
+      <div class="docket-main">
+        <h3 class="line-name">${tier.icon} ${tier.name}</h3>
+        <div class="line-fig">${money(tier.cost)}</div>
+      </div>
+      <p class="line-specs">Best class you can buy · research and shares raise the rate</p>
+    </article>`;
   }
 
   function cargoLine(flow, arrow) {
-    if (!flow) return '<div class="cargo-row is-empty"><span>No cargo this way</span></div>';
+    if (!flow) return '<div class="cargo-row is-empty"><span class="cargo-name">No cargo this way</span></div>';
     const rival = flow.share > 0.05
       ? `<span class="cargo-rival" style="color:${flow.rival.color}">${Math.round(flow.share * 100)}%</span>`
       : "";
     return `<div class="cargo-row">
       <span class="cargo-name">${cargoIcon(flow.cargo)} ${cargoName(flow.cargo)}</span>
       <span class="cargo-dest">${arrow} ${Game.town(flow.to).name}</span>
-      <span class="cargo-price">${price(flow.price)}<em>/u</em></span>
       ${rival}
+      <span class="cargo-price">${price(flow.price)}<em>/u</em></span>
     </div>`;
   }
 
@@ -776,34 +831,30 @@
 
   function mapSummary() {
     const lines = Game.state.routes.length;
-    const vehicles = Game.state.routes.reduce((sum, route) => sum + route.vehicles.length, 0);
-    return `${TOWNS.length} cities · ${lines} line${lines === 1 ? "" : "s"} · ${vehicles} vehicle${
-      vehicles === 1 ? "" : "s"
-    }`;
+    return `${TOWNS.length} ports · ${lines} line${lines === 1 ? "" : "s"}`;
   }
 
-  // Single writer for the counts line: the desktop chip and the phone strip.
+  // Single writer for the counts line in the chart header.
   let summaryText = "";
   function paintCounts() {
     const text = mapSummary();
     if (text === summaryText) return;
     summaryText = text;
-    for (const node of [$("#map-chip"), $("#map-stats")]) {
-      if (node) node.textContent = text;
-    }
+    const node = $("#map-stats");
+    if (node) node.textContent = text;
     paintGoal();
   }
 
-  // The next permanent bonus sits under the header on every tab, so a player never
-  // has to hunt for what to do next. Only rewritten when the goal itself changes.
+  // The next permanent bonus sits on the paper ticket under every tab, so a player
+  // never has to hunt for what to do next. Only rewritten when the goal changes.
   let goalText = "";
   function paintGoal() {
     const node = $("#goal-text");
     if (!node) return;
     const goal = Game.nextMilestone();
     const text = goal
-      ? `${goal.desc} <b>+${Math.round(goal.bonus * 100)}%</b> rates`
-      : `Every bonus is earned · <b>+${Math.round((Game.milestoneMultiplier() - 1) * 100)}%</b> from goals`;
+      ? `${goal.desc} <b>+${Math.round(goal.bonus * 100)}%</b>`
+      : `Every bonus earned · <b>+${Math.round((Game.milestoneMultiplier() - 1) * 100)}%</b>`;
     if (text === goalText) return;
     goalText = text;
     node.innerHTML = text;
@@ -863,20 +914,20 @@
       // What is on the dock right now, so a waiting vehicle has a visible reason.
       const waiting = Game.dockStock(cityId, pick ? pick.cargo : null);
       const dock = waiting > 0 ? `${waiting} waiting` : "dock empty";
-      return `<li class="stop-row" data-testid="stop-row">
-        <span class="stop-index">${index + 1}</span>
-        <span class="stop-name">${station.name}</span>
-        <em class="stop-detail" title="Station rating ${rating}">${cargo} · ${dock} · <span class="stop-leg">${perSecond(
-          leg ? leg.rate : 0
-        )} · </span>${ratingWord(cityId)}</em>
-        <span class="stop-actions">
-          <button class="btn btn-small stop-btn" type="button" data-action="stop-up" data-route="${route.id}"
+      return `<li class="stop" data-testid="stop-row">
+        <span class="stop-no">${index + 1}</span>
+        <span class="stop-city">${station.name}<span class="stop-code">${portCode(cityId)}</span></span>
+        <span class="stop-btns">
+          <button class="btn stop-btn" type="button" data-action="stop-up" data-route="${route.id}"
             data-index="${index}" aria-label="Move ${station.name} earlier" ${index === 0 ? "disabled" : ""}>↑</button>
-          <button class="btn btn-small stop-btn" type="button" data-action="stop-down" data-route="${route.id}"
+          <button class="btn stop-btn" type="button" data-action="stop-down" data-route="${route.id}"
             data-index="${index}" aria-label="Move ${station.name} later" ${index === stops.length - 1 ? "disabled" : ""}>↓</button>
-          <button class="btn btn-small btn-danger stop-btn" type="button" data-action="stop-remove" data-route="${route.id}"
+          <button class="btn btn-kill stop-btn" type="button" data-action="stop-remove" data-route="${route.id}"
             data-index="${index}" aria-label="Remove ${station.name}" ${stops.length <= 2 ? "disabled" : ""}>✕</button>
         </span>
+        <span class="stop-detail" title="Station rating ${rating}">${cargo} · ${dock} · ${perSecond(
+          leg ? leg.rate : 0
+        )}</span>
       </li>`;
     });
 
@@ -887,18 +938,27 @@
       .map((city) => `<option value="${city.id}">${city.name}</option>`)
       .join("");
 
-    return `<div class="stop-list-wrap">
+    return `<div class="stops">
       <ol class="stop-list">${rows.join("")}</ol>
       <div class="stop-add">
-        <label class="stop-add-label" for="stop-add-${route.id}">Add stop</label>
-        <select class="stop-select" id="stop-add-${route.id}" data-stop-select="${route.id}" ${full ? "disabled" : ""}>
+        <select class="stop-select" aria-label="Add a stop" id="stop-add-${route.id}" data-stop-select="${route.id}" ${full ? "disabled" : ""}>
           ${full ? '<option value="">Five stops is the limit</option>' : options}
         </select>
-        <button class="btn btn-small" type="button" data-action="stop-add" data-route="${route.id}"
+        <button class="btn" type="button" data-action="stop-add" data-route="${route.id}"
           data-fee="${price ? price.fee : ""}">Add</button>
       </div>
-      <p class="stop-add-note" data-stop-note="${route.id}">${price ? stopAddNote(price) : ""}</p>
+      <p class="stop-note" data-stop-note="${route.id}">${price ? stopAddNote(price) : ""}</p>
     </div>`;
+  }
+
+  // The three facts the board needs at a glance, in the same order on every line.
+  function specsMarkup(route, info) {
+    const units = route.vehicles.reduce((sum, vehicle) => {
+      const tier = TIERS[vehicle.tier];
+      return sum + (tier ? tier.capacity : 0);
+    }, 0);
+    const next = info.nextArrival === null ? "loading" : `next ${duration(info.nextArrival)}`;
+    return `${formatKm(info.km)} km · ${info.count} vehicle${info.count === 1 ? "" : "s"} · ${units} units · ${next}`;
   }
 
   function routeCard(route) {
@@ -913,6 +973,7 @@
     const retrofit = Game.retrofitInfo(route.id);
     const close = Game.closeInfo(route.id);
     const tier = TIERS[buy.tier];
+    const running = route.vehicles.length > 0;
 
     const grouped = new Map();
     for (const vehicle of route.vehicles) {
@@ -921,53 +982,46 @@
     let chips = "";
     for (const [tierIndex, count] of grouped) {
       const item = TIERS[tierIndex];
-      chips += `<span class="chip" title="${item.name}"><span class="chip-icon">${item.icon}</span>${
-        count > 1 ? `×${count}` : ""
-      }</span>`;
+      if (!item) continue;
+      chips += `<span class="chip" title="${item.name}">${item.icon}${count > 1 ? ` ×${count}` : ""}</span>`;
     }
     const hints = Game.routeHints(route);
     const boostLeft = route.boostUntil ? Math.max(0, route.boostUntil - Game.state.playtime) : 0;
-
-    const buyLabel = `Add ${tier.name} · ${money(buy.cost)}`;
     const retrofitLabel = retrofit.needed ? `Refit ${retrofit.count} · ${money(retrofit.cost)}` : "Refit";
-    const next = info.nextArrival === null ? "loading" : duration(info.nextArrival);
 
-    return `<article class="route-card" data-route="${route.id}">
-      <header>
-        <div class="route-names">
-          <span class="route-town">${a.name}</span>
-          <span class="route-arrow">${loop ? "⟳" : "↔"}</span>
-          <span class="route-town">${loop ? `${stops.length} stops` : b.name}</span>
-        </div>
-        <div class="route-rate"><span data-rate>${perSecond(info.rate)}</span></div>
-      </header>
-      ${loop
-        ? ""
-        : `<div class="cargo-list">
-        ${cargoLine(info.out, "→")}
-        ${cargoLine(info.back, "←")}
-      </div>`}
-      ${boostLeft > 0 ? `<div class="route-boost" data-boost>🏛️ Subsidised · +${Math.round(
-        CONFIG.subsidyBoost * 100
-      )}% for another ${duration(boostLeft)}</div>` : ""}
-      <div class="route-hints"${hints.length ? "" : " hidden"}>${hints.map((hint) => `<p>${hint}</p>`).join("")}</div>
-      <div class="route-meta">
-        <span>${formatKm(info.km)} km</span>
-        <span class="sep"></span>
-        <span>${info.count} vehicle${info.count === 1 ? "" : "s"}</span>
-        <span class="sep"></span>
-        <span>${next === "loading" ? "loading" : `next ${next}`}</span>
+    return `<article class="docket ${running ? "is-cleared" : "is-idle"}" data-route="${route.id}">
+      <div class="docket-strip">
+        <span class="line-no">Line ${lineNumber(route)}</span>
+        <span class="line-ports">${portCode(a.id)}${loop ? ` +${stops.length - 1}` : ` → ${portCode(b.id)}`}</span>
+        <span class="stamp ${running ? "is-cleared" : "is-muted"}">${running ? "Running" : "Idle"}</span>
       </div>
-      <div class="fleet-chips">${chips}</div>
-      ${stopList(route, info)}
-      <div class="route-actions">
-        <button class="btn btn-primary btn-small" type="button" data-action="buy" data-route="${route.id}"
-          ${!buy.affordable ? "disabled" : ""}>${buyLabel}</button>
-        <button class="btn btn-small" type="button" data-action="fill" data-route="${route.id}"
+      <div class="docket-main">
+        <h3 class="line-name">${a.name}<span class="line-sep">${loop ? "⟳" : "↔"}</span>${
+      loop ? `${stops.length} ports` : b.name
+    }</h3>
+        <div class="line-rate"><span data-rate>${perSecond(info.rate)}</span></div>
+      </div>
+      <p class="line-specs" data-specs>${specsMarkup(route, info)}</p>
+      ${chips ? `<div class="fleet-chips">${chips}</div>` : ""}
+      ${boostLeft > 0
+      ? `<p class="line-boost" data-boost>🏛️ Subsidised · +${Math.round(
+          CONFIG.subsidyBoost * 100
+        )}% for ${duration(boostLeft)}</p>`
+      : ""}
+      ${loop ? "" : `<div class="cargo">${cargoLine(info.out, "→")}${cargoLine(info.back, "←")}</div>`}
+      ${loop ? stopList(route, info) : ""}
+      <div class="line-hints"${hints.length ? "" : " hidden"}>${hints.map((hint) => `<p>${hint}</p>`).join("")}</div>
+      <div class="line-actions">
+        <button class="btn btn-buy" type="button" data-action="buy" data-route="${route.id}"
+          ${!buy.affordable ? "disabled" : ""}><span>Add ${tier.name}</span><span class="btn-fig">${money(
+      buy.cost
+    )}</span></button>
+        <button class="btn" type="button" data-action="fill" data-route="${route.id}"
           ${fill.count === 0 ? "disabled" : ""}>${fillLabel(fill)}</button>
-        <button class="btn btn-small" type="button" data-action="refit" data-route="${route.id}"
+        <button class="btn" type="button" data-action="refit" data-route="${route.id}"
           ${!retrofit.needed || !retrofit.affordable ? "disabled" : ""}>${retrofitLabel}</button>
-        <button class="btn btn-small btn-danger" type="button" data-action="close" data-route="${route.id}"
+        <button class="btn btn-kill" type="button" data-action="close" data-route="${route.id}"
+          aria-label="Close ${a.name} to ${b.name}"
           title="Scrap the line for ${money(close.refund)}">✕</button>
       </div>
     </article>`;
@@ -981,19 +1035,23 @@
         ? "Open line"
         : `Open line · ${money(sub.total)}`
       : `Need ${money(Math.max(0, (sub.total || 0) - Game.state.cash))} more`;
-    return `<div class="subsidy-card">
-      <div class="subsidy-head">
-        <span class="subsidy-tag">🏛️ Subsidy</span>
-        <span class="subsidy-timer" data-subsidy-timer>${duration(sub.remaining)}</span>
+    return `<article class="docket is-signal">
+      <div class="docket-strip">
+        <span class="line-no">Subsidy</span>
+        <span class="line-ports">${portCode(sub.a.id)} → ${portCode(sub.b.id)}</span>
+        <span class="line-clock" data-subsidy-timer>${duration(sub.remaining)}</span>
       </div>
-      <div class="subsidy-title">${sub.a.name} ↔ ${sub.b.name}</div>
-      <p class="subsidy-note">The town pays <b>${money(sub.bonus)}</b> when this line opens, then
-        +${Math.round(sub.boost * 100)}% on the lane for ${duration(sub.boostSeconds)}.
-        ${formatKm(sub.km)} km.</p>
-      <button class="btn btn-small ${sub.affordable ? "btn-primary" : ""}" type="button" data-action="subsidy-open">
-        ${label}
-      </button>
-    </div>`;
+      <div class="docket-main">
+        <h3 class="line-name">${sub.a.name}<span class="line-sep">↔</span>${sub.b.name}</h3>
+        <div class="line-fig">${money(sub.bonus)}</div>
+      </div>
+      <p class="line-specs">+${Math.round(sub.boost * 100)}% on the lane for ${duration(sub.boostSeconds)} · ${
+      sub.km ? `${formatKm(sub.km)} km` : ""
+    }</p>
+      <div class="line-actions">
+        <button class="btn" type="button" data-action="subsidy-open">${label}</button>
+      </div>
+    </article>`;
   }
 
   function renderNetwork() {
@@ -1004,17 +1062,20 @@
 
     if (!routes.length) {
       const opening = bestManualOpening();
-      panel.innerHTML = `${subsidyCard()}<div class="empty-state">
-          <strong>Your company owns nothing yet</strong>
-          Pick a city the map shows as a producer — a farm, mine, well or factory — then the city that
-          wants its cargo. Two big cities with no industry also work: people always want to travel.
-          ${opening ? `A good start is <b>${opening.a.name} → ${opening.b.name}</b> for about <b>${money(
+      panel.innerHTML = `${subsidyCard()}
+        <div class="blank">
+          <h3>Your company owns nothing yet</h3>
+          <p>Tap a port on the chart that makes something — a farm, mine, well or factory — then the
+          port that wants its cargo. Two big cities with no industry work too: people always travel.</p>
+          ${opening
+        ? `<p>Best first line: <b>${opening.a.name} → ${opening.b.name}</b> for about <b>${money(
             opening.info.total
-          )}</b>.` : ""}
-        </div>${tierBanner()}`;
+          )}</b>.</p>`
+        : ""}
+        </div>${fleetDocket()}`;
       routeRefs.clear();
-      quickLabel = null;
       networkOrder = [];
+      renderDock();
       return;
     }
 
@@ -1023,43 +1084,39 @@
     const scroll = panel.scrollTop;
     const previous = new Set(networkOrder);
     const fresh = routes.some((route) => !previous.has(route.id));
-    const best = bestBuyCandidates();
+    const note = nextBuyNote();
 
     panel.innerHTML =
       subsidyCard() +
-      `<div class="quick-bar">
-        <button class="btn btn-small" type="button" data-action="best-buy">${bestBuyLabel(best)}</button>
-      </div>` +
-      `<div class="section-label"><span>${routes.length} line${routes.length === 1 ? "" : "s"}</span></div>` +
+      `<div class="sec"><h2>Network</h2><span class="rule"></span><span class="sec-note">${
+        note || `${routes.length} line${routes.length === 1 ? "" : "s"}`
+      }</span></div>` +
       routes.map(routeCard).join("") +
-      tierBanner();
+      fleetDocket();
 
     routeRefs = new Map();
-    for (const card of panel.querySelectorAll(".route-card[data-route]")) {
+    for (const card of panel.querySelectorAll(".docket[data-route]")) {
       const id = card.dataset.route;
       routeRefs.set(id, {
         rate: card.querySelector("[data-rate]"),
-        next: card.querySelector(".route-meta"),
-        meta: null,
+        specs: card.querySelector("[data-specs]"),
+        specsHtml: null,
         buy: card.querySelector('[data-action="buy"]'),
-        buyLabel: null,
+        buyFig: card.querySelector('[data-action="buy"] .btn-fig'),
         fill: card.querySelector('[data-action="fill"]'),
+        fillLabel: null,
         refit: card.querySelector('[data-action="refit"]'),
         add: card.querySelector('[data-action="stop-add"]'),
-        fillLabel: null,
-        hints: card.querySelector(".route-hints"),
+        hints: card.querySelector(".line-hints"),
         hintsHtml: null,
-        boost: card.querySelector(".route-boost"),
+        boost: card.querySelector(".line-boost"),
       });
     }
-    const buyButton = panel.querySelector('[data-action="best-buy"]');
-    quickLabel = buyButton
-      ? { button: buyButton, label: buyButton.textContent, cost: best ? best.cost : null }
-      : null;
     for (const refs of routeRefs.values()) syncStopFee(refs.add);
     networkOrder = routes.map((route) => route.id);
     watchCards(panel);
     panel.scrollTop = fresh ? 0 : scroll;
+    renderDock();
   }
 
   // Panel order only changes when you open the tab, add a line or close one.
@@ -1084,32 +1141,16 @@
     return cheapest;
   }
 
-  // The one button either names the best purchase or says what it is waiting for.
-  function bestBuyLabel(best) {
-    if (best) return `⚡ Best buy · ${TIERS[best.tier].name} ${money(best.cost)}`;
-    if (!Game.state.routes.length) return "⚡ Best buy · open a line first";
+  // The printed note beside the Network heading: when the next vehicle is affordable.
+  function nextBuyNote() {
+    if (!Game.state.routes.length) return "";
+    if (bestBuyCandidates()) return "Ready to buy";
     const next = nextBuy();
-    if (!next) return "⚡ Best buy · nothing to buy";
+    if (!next) return "";
     const need = Math.max(0, next.cost - Game.state.cash);
-    if (need < 1) return `⚡ Best buy · ${TIERS[next.tier].name} ${money(next.cost)}`;
-    return `⚡ Best buy · ${money(need)} more ${waitWords(need, Game.incomePerSecond())}`;
-  }
-
-  // The quick bar's text depends on cash, which moves every tick. It is only rebuilt when
-  // the answer changes — a buy becomes affordable, or one no longer is — because picking
-  // the best buy walks every line and must not run on every frame.
-  let quickLabel = null;
-
-  function syncQuickBar() {
-    if (!quickLabel || !quickLabel.button.isConnected) return;
-    const cash = Game.state.cash;
-    if (quickLabel.cost !== null) {
-      if (cash < quickLabel.cost) renderNetwork();
-      return;
-    }
-    if (!Game.state.routes.length) return;
-    const next = nextBuy();
-    if (next && cash >= next.cost) renderNetwork();
+    if (need < 1) return `${TIERS[next.tier].name} ready`;
+    const wait = Game.netIncomePerSecond();
+    return wait > 0 ? `Next ${TIERS[next.tier].name} in ${duration(need / wait)}` : `${money(need)} to go`;
   }
 
   // The line whose next vehicle buys the most income per dollar.
@@ -1144,15 +1185,7 @@
     } else {
       cardObserver.disconnect();
     }
-    for (const card of panel.querySelectorAll(".route-card[data-route]")) cardObserver.observe(card);
-  }
-
-  function metaMarkup(info) {
-    return `<span>${formatKm(info.km)} km</span>
-          <span class="sep"></span>
-          <span>${info.count} vehicle${info.count === 1 ? "" : "s"}</span>
-          <span class="sep"></span>
-          <span>${info.nextArrival === null ? "loading" : `next ${duration(info.nextArrival)}`}</span>`;
+    for (const card of panel.querySelectorAll(".docket[data-route]")) cardObserver.observe(card);
   }
 
   // Called a few times a second, not ten: the panel used to be rewritten whole.
@@ -1171,20 +1204,17 @@
       const rate = perSecond(info.rate);
       if (refs.rate && refs.rate.textContent !== rate) refs.rate.textContent = rate;
 
-      const meta = metaMarkup(info);
-      if (refs.next && refs.meta !== meta) {
-        refs.meta = meta;
-        refs.next.innerHTML = meta;
+      const specs = specsMarkup(route, info);
+      if (refs.specs && refs.specsHtml !== specs) {
+        refs.specsHtml = specs;
+        refs.specs.textContent = specs;
       }
 
       const buy = Game.buyInfo(id);
       if (refs.buy) {
         refs.buy.disabled = !buy.affordable;
-        const label = `Add ${TIERS[buy.tier].name} · ${money(buy.cost)}`;
-        if (refs.buyLabel !== label) {
-          refs.buyLabel = label;
-          refs.buy.textContent = label;
-        }
+        const figure = money(buy.cost);
+        if (refs.buyFig && refs.buyFig.textContent !== figure) refs.buyFig.textContent = figure;
       }
       const fill = Game.fillInfo(id);
       if (refs.fill) {
@@ -1213,6 +1243,7 @@
         }
       }
     }
+    renderDock();
   }
 
   function bestManualOpening() {
@@ -1238,43 +1269,53 @@
     const panel = $("#panel-tech");
     if (!panel) return;
 
-    const cards = TECHS.map((tech) => {
+    const cards = TECHS.map((tech, index) => {
       const info = Game.techInfo(tech.id);
       const locked = !!info.lockedBy;
       const owned = info.owned;
 
-      let button;
+      let action = "";
+      let stamp;
       if (owned) {
-        button = '<span class="tech-owned-tag">Researched</span>';
+        stamp = '<span class="stamp is-cleared">Done</span>';
       } else if (locked) {
-        button = `<button class="btn btn-small btn-block" type="button" disabled>Locked · needs ${info.lockedBy.name}</button>`;
+        stamp = '<span class="stamp is-muted">Locked</span>';
+        action = `<div class="line-actions"><button class="btn" type="button" disabled>Needs ${
+          info.lockedBy.name
+        }</button></div>`;
       } else {
-        button = `<button class="btn btn-small btn-block ${
-          info.affordable ? "btn-primary" : ""
-        }" type="button" data-action="research" data-tech="${tech.id}" ${
-          info.affordable ? "" : "disabled"
-        }>Research · ${money(tech.cost)}</button>`;
+        stamp = info.affordable
+          ? '<span class="stamp is-signal">On offer</span>'
+          : '<span class="stamp is-muted">Saving</span>';
+        action = `<div class="line-actions"><button class="btn btn-buy" type="button"
+          data-action="research" data-tech="${tech.id}" ${info.affordable ? "" : "disabled"}
+          ><span>Research</span><span class="btn-fig">${money(tech.cost)}</span></button></div>`;
       }
 
-      return `<div class="tech-card${owned ? " is-owned" : locked ? " is-locked" : ""}">
-        <div class="tech-icon">${tech.icon}</div>
-        <div class="tech-body">
-          <div class="tech-title">${tech.name}${owned ? '<span class="tech-owned-tag">✓</span>' : ""}</div>
-          <div class="tech-desc">${tech.desc}</div>
-          ${button}
+      return `<article class="docket ${owned ? "is-cleared" : locked ? "is-locked" : ""}">
+        <div class="docket-strip">
+          <span class="line-no">R&amp;D ${String(index + 1).padStart(2, "0")}</span>
+          <span class="line-ports">${tech.icon} ${tech.name.toUpperCase()}</span>
+          ${stamp}
         </div>
-      </div>`;
+        <div class="docket-main"><h3 class="line-name">${tech.name}</h3></div>
+        <p class="line-specs">${tech.desc}</p>
+        ${action}
+      </article>`;
     }).join("");
 
     panel.innerHTML =
-      `<div class="section-label">Research queue</div>` +
+      `<div class="sec"><h2>Research queue</h2><span class="rule"></span><span class="sec-note">${
+        TECHS.length
+      } projects</span></div>` +
       cards +
-      `<p class="route-note">Research is permanent for the run. Going public resets it in exchange for shares.</p>`;
+      `<p class="mut">Research is permanent for the run. Going public resets it in exchange for shares.</p>`;
 
     techRefs = [...panel.querySelectorAll('[data-action="research"]')].map((button) => {
       const info = Game.techInfo(button.dataset.tech);
       return { button, cost: info.tech ? info.tech.cost : Infinity };
     });
+    renderDock();
   }
 
   /* ------------------------------------------------------- ledger panel */
@@ -1282,18 +1323,20 @@
   function officeCard(item) {
     const info = Game.officeInfo(item.id);
     const price = item.cash ? money(item.cash) : `${item.shares} shares`;
-    const label = info.owned
-      ? '<span class="tech-owned-tag">On the payroll</span>'
-      : `<button class="btn btn-small btn-block ${info.affordable ? "btn-primary" : ""}" type="button"
-          data-action="hire" data-office="${item.id}" ${info.affordable ? "" : "disabled"}>Hire · ${price}</button>`;
-    return `<div class="tech-card${info.owned ? " is-owned" : ""}">
-      <div class="tech-icon">${item.icon}</div>
-      <div class="tech-body">
-        <div class="tech-title">${item.name}</div>
-        <div class="tech-desc">${item.desc}</div>
-        ${label}
+    const action = info.owned
+      ? ""
+      : `<div class="line-actions"><button class="btn" type="button" data-action="hire"
+          data-office="${item.id}" ${info.affordable ? "" : "disabled"}
+          ><span>Hire</span><span class="btn-fig">${price.toUpperCase()}</span></button></div>`;
+    return `<article class="docket ${info.owned ? "is-cleared" : ""}">
+      <div class="docket-strip">
+        <span class="line-no">${item.icon} Office</span>
+        ${info.owned ? '<span class="stamp is-cleared">On payroll</span>' : ""}
       </div>
-    </div>`;
+      <div class="docket-main"><h3 class="line-name">${item.name}</h3></div>
+      <p class="line-specs">${item.desc}</p>
+      ${action}
+    </article>`;
   }
 
   // Borrowing, in the money panel: fixed sizes, a fee that grows across the term, and a
@@ -1303,29 +1346,44 @@
     if (info.active) {
       const loan = info.active;
       const short = Math.max(0, loan.owed - Game.state.cash);
-      return `<div class="route-card card-tight">
-        <div class="fact-row"><span>${loan.name}</span><strong>${money(loan.owed)} owed</strong></div>
-        <div class="fact-row"><span>Fee so far</span>
-          <strong>${price(loan.feeSoFar)} of ${money(loan.feeAmount)}</strong></div>
-        <p class="route-note">The fee grows by ${price(loan.growsPerSecond)} every second across
-          ${Math.round(loan.termSeconds / 60)} min, then stops. Repay early and you pay less.</p>
-        <button class="btn btn-block ${short > 0 ? "" : "btn-primary"}" type="button" data-action="repay-loan"
-          ${short > 0 ? "disabled" : ""}>${
-            short > 0 ? `Need ${money(short)} more` : `Repay ${money(loan.owed)}`
-          }</button>
-      </div>`;
+      const paid = loan.feeAmount > 0 ? Math.min(100, (loan.feeSoFar / loan.feeAmount) * 100) : 0;
+      return `<article class="docket">
+        <div class="docket-strip">
+          <span class="line-no">Loan</span>
+          <span class="line-ports">${loan.name}</span>
+          <span class="stamp is-signal">Open</span>
+        </div>
+        <div class="lrow"><span class="lkey">Owed</span><span class="leader"></span><span class="lval is-held">${money(
+          loan.owed
+        )}</span></div>
+        <div class="lrow"><span class="lkey">Fee so far</span><span class="leader"></span><span class="lval">${price(
+          loan.feeSoFar
+        )} / ${money(loan.feeAmount)}</span></div>
+        <div class="float-rule"><i style="width:${paid.toFixed(0)}%"></i></div>
+        <p class="line-specs">The fee grows ${price(loan.growsPerSecond)} a second for ${Math.round(
+          loan.termSeconds / 60
+        )} min, then stops. Repaying early costs less.</p>
+        <div class="line-actions"><button class="btn" type="button" data-action="repay-loan" ${
+          short > 0 ? "disabled" : ""
+        }>${short > 0 ? `Repay · ${money(short)} short` : `Repay ${money(loan.owed)}`}</button></div>
+      </article>`;
     }
-    return `<div class="route-card card-tight">
-      <p class="route-note">Borrow cash now and repay it here. One loan at a time, and the fee
-        grows across the term, so repaying early costs less.</p>
+    return `<article class="docket">
+      <div class="docket-strip"><span class="line-no">Loans</span><span class="line-ports">One at a time</span></div>
       <div class="offer-stack">${info.offers
         .map(
-          (offer) => `<button class="btn btn-small btn-block" type="button" data-action="take-loan"
-            data-loan="${offer.id}">${offer.name} · ${money(offer.amount)} · fee
-            ${money(offer.feeAmount)} by ${Math.round(offer.termSeconds / 60)} min</button>`
+          (offer) => `<button class="btn btn-offer" type="button" data-action="take-loan"
+            data-loan="${offer.id}">
+            <span class="offer-name">${offer.name}</span>
+            <span class="offer-fig">${money(offer.amount)}</span>
+            <span class="offer-note">Fee ${money(offer.feeAmount)} · ${Math.round(
+              offer.termSeconds / 60
+            )} min to full fee</span>
+          </button>`
         )
         .join("")}</div>
-    </div>`;
+      <p class="line-specs">Borrow cash now and repay it here. The fee grows across the term, so early repayment costs less.</p>
+    </article>`;
   }
 
   function rivalSummary() {
@@ -1340,11 +1398,11 @@
       .sort((a, b) => b.share - a.share)
       .map(({ rival, lanes, share }) => {
         const average = lanes ? Math.round((share / lanes) * 100) : 0;
-        return `<div class="rival-row">
-          <span class="rival-dot" style="background:${rival.color}"></span>
-          <span class="rival-name">${rival.name}</span>
-          <span class="rival-share">${lanes} lane${lanes === 1 ? "" : "s"} · ${average}% avg</span>
-        </div>`;
+        return `<div class="lrow"><span class="lkey"><span class="rival-dot" style="background:${
+          rival.color
+        }"></span>${rival.name}</span><span class="leader"></span><span class="lval">${lanes} lane${
+          lanes === 1 ? "" : "s"
+        } · ${average}%</span></div>`;
       })
       .join("");
   }
@@ -1355,18 +1413,16 @@
     const bonus = Math.round((Game.milestoneMultiplier() - 1) * 100);
     const badges = MILESTONES.map((m) => {
       const owned = !!s.milestones[m.id];
-      return `<div class="milestone${owned ? " is-owned" : ""}">
-        <span class="milestone-mark">${owned ? "✓" : "○"}</span>
-        <span class="milestone-name">${m.name}</span>
-        <span class="milestone-bonus">+${Math.round(m.bonus * 100)}%</span>
-        <span class="milestone-desc">${m.desc}</span>
+      return `<div class="stamp-card${owned ? " is-earned" : ""}">
+        <span class="stamp-box" aria-hidden="true"></span>
+        <span class="stamp-name">${m.name}</span>
+        <span class="stamp-bonus">+${Math.round(m.bonus * 100)}%</span>
+        <span class="stamp-desc">${m.desc}</span>
       </div>`;
     }).join("");
-    return `<div class="route-card card-tight">
-        <div class="milestone-grid">${badges}</div>
-        <p class="route-note">${earned} of ${MILESTONES.length} earned · +${bonus}% permanent freight
-          rates on top of research and shares. Milestones survive going public.</p>
-      </div>`;
+    return `<div class="stamp-grid">${badges}</div>
+      <p class="mut">${earned} of ${MILESTONES.length} earned · +${bonus}% permanent freight rates on
+      top of research and shares. Milestones survive going public.</p>`;
   }
 
   function developmentCard() {
@@ -1375,24 +1431,25 @@
       .sort((x, y) => y.growth - x.growth)
       .slice(0, 6);
     if (!rows.length) {
-      return `<div class="route-card card-tight">
-        <p class="route-note">No city has grown yet. Deliveries — freight or passengers — develop
-        the town that receives them: a bigger market, more demand, more passengers. Growth is permanent.</p></div>`;
+      return `<article class="docket">
+        <p class="line-specs">No city has grown yet. Deliveries — freight or passengers — develop the
+        town that receives them: a bigger market, more demand, more passengers. Growth is permanent.</p>
+      </article>`;
     }
-    return `<div class="route-card card-tight">
+    return `<article class="docket">
       ${rows
         .map(
-          ({ t, growth }) => `<div class="dev-row">
-            <span class="dev-name">${t.name}</span>
-            <span class="dev-bar"><i style="width:${Math.round(
+          ({ t, growth }) => `<div class="grow-row">
+            <span class="grow-name">${t.name}</span>
+            <span class="grow-bar"><i style="width:${Math.round(
               (growth / CONFIG.growthMax) * 100
             )}%"></i></span>
-            <span class="dev-value">+${Math.round(growth * 100)}%</span>
+            <span class="grow-val">+${Math.round(growth * 100)}%</span>
           </div>`
         )
         .join("")}
-      <div class="route-note">Market size in each city, grown by deliveries and kept through a flotation.</div>
-    </div>`;
+      <p class="line-specs">Market size by port, grown by deliveries and kept through a flotation.</p>
+    </article>`;
   }
 
   function renderStats() {
@@ -1405,75 +1462,88 @@
     const shareBonus = Math.round(s.shares * CONFIG.prestigeShareBonus * 100);
     const lost = Game.contestedValue();
 
+    const upkeep = Game.upkeepPerSecond();
+    const paid = preview.threshold > 0 ? Math.min(100, (s.totalEarned / preview.threshold) * 100) : 0;
+
     panel.innerHTML = `
-      <div class="stat-grid">
-        <div class="stat-box is-accent"><span class="k">Cash</span><span class="v">${money(s.cash)}</span></div>
-        <div class="stat-box"><span class="k">Income</span><span class="v">${perSecond(
-          Game.incomePerSecond()
-        )}</span></div>
-        <div class="stat-box"><span class="k">Upkeep</span><span class="v">${
-          Game.upkeepPerSecond() > 0 ? "−" : ""
-        }${perSecond(Game.upkeepPerSecond())}</span></div>
-        <div class="stat-box"><span class="k">Net</span><span class="v">${perSecond(
-          Game.netIncomePerSecond()
-        )}</span></div>
-        <div class="stat-box"><span class="k">This run</span><span class="v">${money(s.totalEarned)}</span></div>
-        <div class="stat-box"><span class="k">All time</span><span class="v">${money(s.lifetimeEarned)}</span></div>
-        <div class="stat-box"><span class="k">Deliveries</span><span class="v">${s.stats.deliveries}</span></div>
-        <div class="stat-box"><span class="k">Vehicles</span><span class="v">${vehicles}</span></div>
-        <div class="stat-box"><span class="k">Shares</span><span class="v">${s.shares}</span></div>
-        <div class="stat-box"><span class="k">Share bonus</span><span class="v">+${shareBonus}%</span></div>
+      <div class="sec"><h2>Ledger</h2><span class="rule"></span><span class="sec-note">${
+        s.routes.length
+      } lines · ${vehicles} vehicles</span></div>
+      <div class="ledger">
+        ${lrow("Cash", money(s.cash), "is-signal")}
+        ${lrow("Income", perSecond(Game.incomePerSecond()), "is-cleared")}
+        ${lrow("Upkeep", `${upkeep > 0 ? "−" : ""}${perSecond(upkeep)}`, upkeep > 0 ? "is-held" : "")}
+        ${lrow("Net", perSecond(Game.netIncomePerSecond()), "is-cleared")}
+        ${lrow("This run", money(s.totalEarned))}
+        ${lrow("All time", money(s.lifetimeEarned))}
+        ${lrow("Deliveries", String(s.stats.deliveries))}
+        ${lrow("Shares", `${s.shares} · +${shareBonus}%`)}
       </div>
 
-      <div class="section-label">Rivals</div>
-      <div class="route-card card-tight">
-        ${rivalSummary()}
-        <p class="route-note">They creep onto lanes you do not serve. Delivering pushes them back.
-        ${lost > 0.5 ? `They are skimming about <b>${perSecond(lost)}</b> from your lanes.` : ""}</p>
-      </div>
+      <div class="sec"><h2>Rivals</h2><span class="rule"></span></div>
+      <div class="ledger">${rivalSummary()}</div>
+      <p class="mut">They creep onto lanes you do not serve. Delivering pushes them back.${
+        lost > 0.5 ? ` They skim about <b>${perSecond(lost)}</b> from your lanes.` : ""
+      }</p>
 
-      <div class="section-label">Company money</div>
+      <div class="sec"><h2>Company money</h2><span class="rule"></span></div>
       ${loansCard()}
 
-      <div class="section-label">Milestones</div>
+      <div class="sec"><h2>Milestones</h2><span class="rule"></span></div>
       ${milestoneGrid()}
 
-      <div class="section-label">City development</div>
+      <div class="sec"><h2>City development</h2><span class="rule"></span></div>
       ${developmentCard()}
 
-      <div class="section-label">The office</div>
+      <div class="sec"><h2>The office</h2><span class="rule"></span></div>
       ${OFFICE.map(officeCard).join("")}
 
-      <div class="prestige-box">
-        <h3>Go public</h3>
-        <p>Float the company to convert this run's revenue into shares. Shares are permanent, add
-          +8% freight rates each, and pay for the office. Lines, cash and research reset.</p>
-        <div class="fact-row"><span>Revenue this run</span>
-          <strong>${money(s.totalEarned)} / ${money(preview.threshold)}</strong></div>
-        <div class="fact-row"><span>Shares on offer</span><strong>${preview.gained}</strong></div>
-        <div class="fact-row"><span>Multiplier</span>
-          <strong>×${preview.multNow.toFixed(2)} → ×${preview.multAfter.toFixed(2)}</strong></div>
-        <button class="btn btn-block ${preview.available ? "btn-primary" : ""}" type="button" id="ledger-prestige"
-          ${preview.available ? "" : "disabled"}>${
-            preview.available ? `Go public · +${preview.gained} shares` : `Needs ${money(preview.threshold - s.totalEarned)} more`
-          }</button>
-      </div>
-
-      <div class="section-label">Save data</div>
-      <div class="route-card card-tight">
-        <div class="save-actions">
-          <button class="btn btn-small" type="button" data-action="export-save">Export save</button>
-          <button class="btn btn-small" type="button" data-action="import-save">Import save</button>
+      <div class="sec"><h2>Float</h2><span class="rule"></span><span class="sec-note">${
+        preview.available ? "ready" : `${Math.round(paid)}%`
+      }</span></div>
+      <article class="docket${preview.available ? " is-signal" : ""}">
+        <div class="docket-strip">
+          <span class="line-no">Float</span>
+          <span class="line-ports">${money(s.totalEarned)} of ${money(preview.threshold)}</span>
+          ${preview.available ? '<span class="stamp is-signal">Ready</span>' : ""}
         </div>
-        <p class="route-note">Export copies one paste-ready line. Keep it somewhere safe before reinstalling the app.</p>
-      </div>
+        <div class="float-rule"><i style="width:${paid.toFixed(0)}%"></i></div>
+        <div class="lrow"><span class="lkey">Shares on offer</span><span class="leader"></span><span class="lval">+${
+          preview.gained
+        }</span></div>
+        <div class="lrow"><span class="lkey">Rate multiplier</span><span class="leader"></span><span class="lval">×${preview.multNow.toFixed(
+          2
+        )} → ×${preview.multAfter.toFixed(2)}</span></div>
+        <p class="line-specs">Shares are permanent at +8% freight rates each and pay for the office.
+        Lines, cash and research reset.</p>
+        <div class="line-actions"><button class="btn btn-buy" type="button" data-action="prestige" ${
+          preview.available ? "" : "disabled"
+        }>${preview.available ? `Go public · +${preview.gained} shares` : `Needs ${money(preview.threshold - s.totalEarned)} more`}</button></div>
+      </article>
 
-      <div class="section-label">Company</div>
-      <div class="route-card card-tight">
-        <p class="route-note">Lines opened: ${s.stats.routesBuilt} · Vehicles bought: ${
-          s.stats.vehicles
-        } · IPOs: ${s.stats.prestiges} · Subsidies: ${s.stats.subsidies}</p>
-      </div>`;
+      <div class="sec"><h2>Save data</h2><span class="rule"></span></div>
+      <article class="docket">
+        <div class="docket-strip"><span class="line-no">Save</span><span class="line-ports">On this device</span></div>
+        <div class="line-actions">
+          <button class="btn" type="button" data-action="export-save">Export</button>
+          <button class="btn" type="button" data-action="import-save">Import</button>
+        </div>
+        <p class="line-specs">Export copies one paste-ready line. Keep it safe before you reinstall the app.</p>
+        <div class="line-actions">
+          <button class="btn btn-kill" type="button" data-action="erase-save">Erase this save</button>
+        </div>
+      </article>
+
+      <p class="mut">Lines opened ${s.stats.routesBuilt} · vehicles bought ${s.stats.vehicles} ·
+        IPOs ${s.stats.prestiges} · subsidies ${s.stats.subsidies}.</p>`;
+  }
+
+  // One printed ledger row: key, dotted leader, figure. Every figure is mono, so the
+  // right edge makes differences visible down the column.
+  function lrow(key, value, tone) {
+    return `<div class="lrow"><span class="lkey">${key}</span><span class="leader"></span><span class="lval ${
+      tone || ""
+    }">${value}</span></div>`;
   }
 
   /* ------------------------------------------------------------ numbers */
@@ -1483,20 +1553,72 @@
     // What the till actually gains: the fleet's rate after running costs.
     const income = Game.netIncomePerSecond();
 
+    // The paper ticket under every tab: cash, the rate it makes, nothing else.
     const cash = $("#stat-cash");
     if (cash) cash.textContent = money(s.cash);
     const incomeEl = $("#stat-income");
     if (incomeEl) incomeEl.textContent = perSecond(income);
-    const networkEl = $("#stat-network");
-    if (networkEl) networkEl.textContent = `${s.routes.length} line${s.routes.length === 1 ? "" : "s"}`;
-    const sharesEl = $("#stat-shares");
-    if (sharesEl) sharesEl.textContent = `${s.shares} · +${Math.round(s.shares * CONFIG.prestigeShareBonus * 100)}%`;
+    const ticket = $(".ticket");
+    if (ticket) ticket.classList.toggle("is-held", income < 0);
 
     for (const { button, cost } of techRefs) {
       if (!button.isConnected) continue;
       button.disabled = s.cash < cost;
-      button.classList.toggle("btn-primary", s.cash >= cost);
+      button.classList.toggle("btn-buy", s.cash >= cost);
     }
+  }
+
+  /* ---------------------------------------------------------------- dock */
+
+  // The first research a player can still buy, in queue order.
+  function nextResearch() {
+    for (const tech of TECHS) {
+      const info = Game.techInfo(tech.id);
+      if (info.owned || info.lockedBy) continue;
+      return { id: tech.id, cost: tech.cost, name: tech.name, affordable: !!info.affordable };
+    }
+    return null;
+  }
+
+  function dockInput() {
+    const best = bestBuyCandidates();
+    const next = best ? null : nextBuy();
+    const research = activeTab === "tech" ? nextResearch() : null;
+    return {
+      tab: activeTab,
+      cash: Game.state.cash,
+      lines: Game.state.routes.length,
+      best: best ? { tierName: TIERS[best.tier].name, cost: best.cost } : null,
+      next: next ? { tierName: TIERS[next.tier].name, cost: next.cost } : null,
+      nextTech: research,
+      prestige: activeTab === "stats" ? { ...Game.prestigePreview(), earned: Game.state.totalEarned } : null,
+    };
+  }
+
+  // The one action that rules the screen. Its text is planned by a pure module, so the
+  // order of the page can be tested without a browser.
+  let dockSignature = "";
+  function renderDock() {
+    const button = $("#dock-action");
+    if (!button) return;
+    const plan = Dock.plan(dockInput());
+    button.dataset.kind = plan.kind;
+    button.disabled = plan.disabled;
+    const signature = `${plan.kind}|${plan.verb}|${plan.figure}|${plan.disabled}`;
+    if (signature === dockSignature) return;
+    dockSignature = signature;
+    button.innerHTML = `<span class="dock-verb">${plan.verb}</span><span class="dock-fig">${plan.figure}</span>`;
+  }
+
+  function pressDock() {
+    const button = $("#dock-action");
+    const kind = button ? button.dataset.kind : "none";
+    if (kind === "pick-line") openRoutePicker();
+    else if (kind === "buy-best") buyBestLine();
+    else if (kind === "research") {
+      const next = nextResearch();
+      if (next) handleResult(Game.buyTech(next.id));
+    } else if (kind === "prestige") confirmPrestige();
   }
 
   /* --------------------------------------------------------------- tabs */
@@ -1523,6 +1645,7 @@
     else if (activeTab === "tech") renderTech();
     else renderStats();
     syncNumbers();
+    renderDock();
   }
 
   function renderAll() {
@@ -1531,10 +1654,7 @@
     renderSubsidy();
     renderMap();
     setHint();
-    if (activeTab === "network") renderNetwork();
-    else if (activeTab === "tech") renderTech();
-    else renderStats();
-    syncNumbers();
+    renderActivePanel();
   }
 
   /* ------------------------------------------------------------ actions */
@@ -1550,6 +1670,7 @@
       if (activeTab === "network") renderNetwork();
       syncNumbers();
       syncCards();
+      renderDock();
       return;
     }
     routeRefs.clear();
@@ -1594,19 +1715,28 @@
     const best = bestBuyCandidates();
     if (!best) {
       const next = nextBuy();
+      if (!next) {
+        toast(
+          Game.state.routes.length
+            ? "Every line is at the best class. Research unlocks the next one."
+            : "Open a line first — then there is something to buy.",
+          "bad"
+        );
+        return;
+      }
+      const need = Math.max(0, next.cost - Game.state.cash);
+      const rate = Game.netIncomePerSecond();
       toast(
-        next
-          ?             `Nothing affordable yet — ${money(Math.max(0, next.cost - Game.state.cash))} more for the next ${
-              TIERS[next.tier].name
-            }, ${waitWords(next.cost - Game.state.cash, Game.incomePerSecond())}.`
-          : "Open a line first — then there is something to buy.",
+        `${money(need)} more for a ${TIERS[next.tier].name} — ${
+          rate > 0 ? duration(need / rate) : "no income yet"
+        }.`,
         "bad"
       );
       return;
     }
     handleResult(Game.buyVehicle(best.routeId), "light");
-    const card = document.querySelector(`#panel-network .route-card[data-route="${best.routeId}"]`);
-    if (card) card.scrollIntoView({ block: "center" });
+    const card = document.querySelector(`#panel-network .docket[data-route="${best.routeId}"]`);
+    if (card && card.scrollIntoView) card.scrollIntoView({ block: "center" });
   }
 
   function confirmClose(routeId) {
@@ -1919,10 +2049,6 @@
         if (sub) openBuildModal(sub.from, sub.to);
         return;
       }
-      if (button.dataset.action === "best-buy") {
-        buyBestLine();
-        return;
-      }
       if (button.dataset.action === "buy") handleResult(Game.buyVehicle(routeId), "light");
       else if (button.dataset.action === "fill") fillRoute(routeId);
       else if (button.dataset.action === "refit") handleResult(Game.retrofitRoute(routeId), "light");
@@ -1969,7 +2095,14 @@
         showImportSave();
         return;
       }
-      if (event.target.closest("#ledger-prestige")) confirmPrestige();
+      if (event.target.closest('[data-action="prestige"]')) {
+        confirmPrestige();
+        return;
+      }
+      if (event.target.closest('[data-action="erase-save"]')) {
+        confirmReset();
+        return;
+      }
 
       const loanButton = event.target.closest('[data-action="take-loan"]');
       if (loanButton) {
@@ -2034,20 +2167,20 @@
     mapEl.addEventListener("pointerup", endPeek);
     mapEl.addEventListener("pointercancel", endPeek);
 
-    // Both ends of the fold call the same switch. Guarded for a cached older page.
-    for (const button of [$("#btn-map-hide"), $("#btn-map-show")]) {
-      if (!button) continue;
-      button.addEventListener("click", () => {
+    // The fold control lives in the chart header, so it is always where the chart is.
+    const fold = $("#btn-chart-fold");
+    if (fold) {
+      fold.addEventListener("click", () => {
         setMapFolded(!mapFolded, true);
         haptic(8);
       });
     }
 
-    // Guarded so an index.html cached from before the picker existed still boots.
     const newLine = $("#btn-new-line");
     if (newLine) newLine.addEventListener("click", () => openRoutePicker());
-    $("#btn-prestige").addEventListener("click", confirmPrestige);
-    $("#btn-reset").addEventListener("click", confirmReset);
+
+    const dock = $("#dock-action");
+    if (dock) dock.addEventListener("click", pressDock);
 
     for (const tab of document.querySelectorAll(".tab")) {
       tab.addEventListener("click", () => setTab(tab.dataset.tab));
@@ -2127,7 +2260,6 @@
       if (cardClock >= 0.4) {
         cardClock = 0;
         syncCards();
-        if (activeTab === "network") syncQuickBar();
       }
       arrivalClock += dt;
       if (arrivalClock >= 1.5) {

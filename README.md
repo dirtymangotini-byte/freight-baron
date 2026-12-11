@@ -182,12 +182,15 @@ Everything needed is committed at the repository root.
 ## Project layout
 
 ```
-index.html              markup, map canvas, panels
-assets/styles.css       theme and layout
+index.html              the shell: chart, deck, one action, paper waybill, tabs
+assets/styles.css       theme and layout (see docs/ui-redesign.md)
 assets/format.js        one set of rules for cash, prices, rates and durations
+assets/dock.js          which single action the bottom rail offers, as a pure function
 assets/data.js          cities, industries, cargo chains, rivals, office, tiers, research, milestones, tuning
-assets/world.js           baked Natural Earth coastline for the map
-assets/game.js            economy, save/load, prestige
+assets/world.js         baked Natural Earth coastline for the map
+assets/game.js          economy, save/load, prestige
+assets/ui.js            renderer: dockets, chart, dock, ledger, dialogs
+docs/ui-redesign.md     the design plan the screen is built from
 tools/balance-sim.js      headless pacing check, no dependencies
 android/                WebView app (Java), built by GitHub Actions
 android/keystore/       signing key docs; the key itself comes from a CI secret

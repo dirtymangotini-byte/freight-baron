@@ -6,7 +6,7 @@
 <title>Freight Baron — Idle Transport Tycoon</title>
 <meta name="description" content="Haul grain, steel and goods between real cities, fight rival hauliers and grow a freight empire that keeps earning while you are away." />
 <meta name="color-scheme" content="dark" />
-<meta name="theme-color" content="#0a121a" />
+<meta name="theme-color" content="#0B1115" />
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🚚</text></svg>" />
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
 <link rel="manifest" href="manifest.webmanifest" />
@@ -18,117 +18,95 @@
 </head>
 <body>
 <div class="app">
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-mark">FB</span>
-      <div class="brand-text">
-        <h1>Freight Baron</h1>
-        <p class="brand-sub">Idle Transport Tycoon</p>
-      </div>
+
+  <!-- The chart: the only part of the screen that folds. Its header is the fold. -->
+  <section class="chart" id="chart" aria-label="World chart">
+    <div class="chart-head">
+      <button id="btn-chart-fold" class="chart-fold" type="button" aria-expanded="true"
+        aria-controls="chart-body" aria-label="Hide the world chart" title="Hide the chart">▾</button>
+      <p class="chart-counts" id="map-stats">28 ports · 0 lines</p>
+      <button id="btn-new-line" class="btn btn-line" type="button" title="Open a new freight line">+ Line</button>
     </div>
 
-    <div class="readouts">
-      <div class="readout">
-        <span class="readout-label">Cash</span>
+    <div class="chart-body" id="chart-body">
+      <p id="map-hint" class="chart-hint">Tap a port.</p>
+      <button id="btn-zoom" class="chart-zoom" type="button" aria-pressed="false"
+        aria-label="Zoom in on the selected port" title="Zoom in on the selected port">⤢</button>
+
+      <svg id="map" viewBox="0 0 1000 501" preserveAspectRatio="xMidYMid meet" role="group" aria-label="World map of your freight network">
+        <defs>
+          <radialGradient id="sea" cx="50%" cy="42%" r="78%">
+            <stop offset="0%" stop-color="#122C38" />
+            <stop offset="100%" stop-color="#08171E" />
+          </radialGradient>
+          <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="34" />
+          </filter>
+          <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur stdDeviation="3.6" result="b" />
+            <feMerge>
+              <feMergeNode in="b" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+
+        <rect width="1000" height="501" fill="url(#sea)" />
+
+        <g id="map-land" class="map-land" filter="url(#soft)"></g>
+        <g id="map-grid" class="map-grid"></g>
+
+        <g id="map-rivals" class="map-rivals"></g>
+        <g id="map-contract" class="map-contract"></g>
+        <g id="map-routes"></g>
+        <g id="map-towns"></g>
+        <g id="map-labels"></g>
+      </svg>
+    </div>
+  </section>
+
+  <!-- The dockets: one panel is on screen at a time. -->
+  <main class="deck">
+    <section class="panel" id="panel-network" role="tabpanel" aria-label="Network"></section>
+    <section class="panel hidden" id="panel-tech" role="tabpanel" aria-label="Research"></section>
+    <section class="panel hidden" id="panel-stats" role="tabpanel" aria-label="Ledger"></section>
+  </main>
+
+  <!-- One action for the whole screen. -->
+  <button id="dock-action" class="dock" type="button" data-kind="none"></button>
+
+  <!-- The company's own waybill: figures on paper. -->
+  <section class="ticket" aria-label="Company waybill">
+    <div class="ticket-figures">
+      <div class="ticket-fig">
+        <span class="ticket-k">Cash</span>
         <strong id="stat-cash">$0</strong>
       </div>
-      <div class="readout">
-        <span class="readout-label">Income</span>
-        <strong id="stat-income" class="pos">$0/s</strong>
-      </div>
-      <div class="readout readout-hide-sm">
-        <span class="readout-label">Network</span>
-        <strong id="stat-network">0 routes</strong>
-      </div>
-      <div class="readout readout-hide-sm">
-        <span class="readout-label">Shares</span>
-        <strong id="stat-shares">0 · +0%</strong>
+      <div class="ticket-fig ticket-fig-rate">
+        <span class="ticket-k">Net / s</span>
+        <strong id="stat-income">$0.00/s</strong>
       </div>
     </div>
+    <p class="ticket-goal">
+      <span class="ticket-k">Next goal</span>
+      <span class="leader"></span>
+      <span class="ticket-goal-text" id="goal-text">Open your first line.</span>
+    </p>
+  </section>
 
-    <div class="topbar-actions">
-      <button id="btn-prestige" class="btn btn-ghost" type="button" title="Reset your network for permanent shares">Go Public</button>
-      <button id="btn-reset" class="btn btn-icon" type="button" title="Erase save" aria-label="Erase save">⟲</button>
-    </div>
-  </header>
+  <nav class="navbar" role="tablist" aria-label="Panels">
+    <button class="tab is-active" type="button" role="tab" data-tab="network" aria-selected="true">Network</button>
+    <button class="tab" type="button" role="tab" data-tab="tech" aria-selected="false">R&amp;D</button>
+    <button class="tab" type="button" role="tab" data-tab="stats" aria-selected="false">Ledger</button>
+  </nav>
 
-  <div class="goalbar" id="goalbar">
-    <span class="goalbar-label">Next goal</span>
-    <span class="goalbar-text" id="goal-text">Open your first line.</span>
-  </div>
-
-  <main class="layout">
-    <section class="map-panel">
-      <div class="map-head">
-        <button id="btn-map-show" class="btn btn-small btn-map-show" type="button" aria-expanded="false"
-          aria-controls="map" title="Show the world map">▾ Show map</button>
-        <p id="map-hint" class="map-hint">Click a city to start a route.</p>
-        <div class="map-chip" id="map-chip">0 lines</div>
-        <button id="btn-zoom" class="btn btn-small btn-zoom" type="button" aria-pressed="false" aria-label="Zoom in on the selected city" title="Zoom in on the selected city">⤢</button>
-        <button id="btn-new-line" class="btn btn-small btn-new-line" type="button">+ New line</button>
-      </div>
-
-      <div class="map-wrap">
-        <button id="btn-map-hide" class="btn btn-map-hide" type="button" aria-expanded="true"
-          aria-controls="map" title="Fold the map away and give the space to your lines">Hide map</button>
-        <svg id="map" viewBox="0 0 1000 501" preserveAspectRatio="xMidYMid meet" role="group" aria-label="World map of your freight network">
-          <defs>
-            <radialGradient id="sea" cx="50%" cy="42%" r="78%">
-              <stop offset="0%" stop-color="#122330" />
-              <stop offset="100%" stop-color="#070d13" />
-            </radialGradient>
-            <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
-              <feGaussianBlur stdDeviation="34" />
-            </filter>
-            <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
-              <feGaussianBlur stdDeviation="3.6" result="b" />
-              <feMerge>
-                <feMergeNode in="b" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
-
-          <rect width="1000" height="501" fill="url(#sea)" />
-
-          <g id="map-land" class="map-land" filter="url(#soft)"></g>
-          <g id="map-grid" class="map-grid"></g>
-
-          <g id="map-rivals" class="map-rivals"></g>
-          <g id="map-contract" class="map-contract"></g>
-          <g id="map-routes"></g>
-          <g id="map-towns"></g>
-          <g id="map-labels"></g>
-        </svg>
-      </div>
-
-      <p class="map-stats" id="map-stats"></p>
-
-      <p class="map-foot" id="map-foot">
-        <span class="legend-dot"></span> Cargo follows the chain: farms and mines feed factories, factories feed cities.
-        Cities without an industry trade passengers instead.
-        <span class="legend-rival"></span> Dashed lines are rival hauliers; gold dashed lines are subsidised offers.
-      </p>
-    </section>
-
-    <aside class="sidebar">
-      <div class="tabs" role="tablist" aria-label="Panels">
-        <button class="tab is-active" type="button" role="tab" data-tab="network" aria-selected="true">Network</button>
-        <button class="tab" type="button" role="tab" data-tab="tech" aria-selected="false">R&amp;D</button>
-        <button class="tab" type="button" role="tab" data-tab="stats" aria-selected="false">Ledger</button>
-      </div>
-
-      <div class="panel" id="panel-network" role="tabpanel"></div>
-      <div class="panel hidden" id="panel-tech" role="tabpanel"></div>
-      <div class="panel hidden" id="panel-stats" role="tabpanel"></div>
-    </aside>
-  </main>
 </div>
 
 <div id="toasts" class="toasts" aria-live="polite"></div>
 <div id="modal-root"></div>
 
 <script src="assets/format.js"></script>
+<script src="assets/dock.js"></script>
 <script src="assets/data.js"></script>
 <script src="assets/world.js"></script>
 <script src="assets/game.js"></script>
