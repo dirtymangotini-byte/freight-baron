@@ -441,6 +441,12 @@ button {
   height: 100%;
 }
 
+/* Folding the map is a phone affordance: a desktop map has the room it needs. */
+.btn-map-hide,
+.btn-map-show {
+  display: none;
+}
+
 .map-stats {
   display: none;
   font-size: var(--fs-label);
@@ -1922,6 +1928,54 @@ button {
     margin-left: 0;
     padding: 0 12px;
     font-size: 12.5px;
+  }
+
+  /* One tap folds the world away: the figures, the goal and the tabs stay put. */
+  .btn-map-hide {
+    display: inline-flex;
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 4;
+    min-height: var(--tap);
+    padding: 0 12px;
+    border-color: #ffffff2e;
+    background: #0b1621e0;
+    color: var(--gold-bright);
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    box-shadow: 0 6px 16px -10px #000;
+  }
+
+  .btn-map-hide:active {
+    background: #16283a;
+  }
+
+  .map-panel.is-collapsed .btn-map-show {
+    display: inline-flex;
+    flex: 0 0 auto;
+    min-height: var(--tap);
+    padding: 0 12px;
+    color: var(--gold-bright);
+    border-color: var(--stroke-strong);
+    font-size: 12px;
+  }
+
+  /* Folded: the map, its hint, its zoom and its caption go; the buttons stay. */
+  .map-panel.is-collapsed .map-wrap,
+  .map-panel.is-collapsed .map-hint,
+  .map-panel.is-collapsed .btn-zoom,
+  .map-panel.is-collapsed .map-stats {
+    display: none;
+  }
+
+  .map-panel.is-collapsed .map-head {
+    min-height: var(--tap);
+    gap: 8px;
+  }
+
+  .map-panel.is-collapsed .btn-new-line {
+    margin-left: auto;
   }
 
   /* The world is 2:1, so let the map take exactly its natural height instead

@@ -83,7 +83,8 @@ jobs:
           name: Freight Baron — Android APK
           body: |
             Build 1.${{ github.run_number }} — interface refresh: larger figures, a next-goal
-            bar under the header, and cards laid out for one hand. Game balance is unchanged.
+            bar under the header, a map you can fold away on a phone, and cards laid out for
+            one hand. Game balance is unchanged.
 
             Freight Baron for Android 8.0 (API 26) and newer, signed with the project's own
             stable key, so a new build installs over the old one and keeps your save.

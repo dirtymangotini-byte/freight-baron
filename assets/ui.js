@@ -423,6 +423,40 @@
     }
   }
 
+  /* --------------------------------------------------------- map fold */
+
+  // On a phone the world costs the top third of the screen. One tap folds it away so
+  // the line list gets that space; the figures and the goal bar above it never move.
+  const MAP_FOLD_KEY = "fb.mapFolded";
+  let mapFolded = false;
+
+  function storedMapFold() {
+    try {
+      return global.localStorage.getItem(MAP_FOLD_KEY) === "1";
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function setMapFolded(folded, remember) {
+    mapFolded = !!folded;
+    const panel = document.querySelector(".map-panel");
+    if (panel) panel.classList.toggle("is-collapsed", mapFolded);
+    for (const button of [$("#btn-map-hide"), $("#btn-map-show")]) {
+      if (button) button.setAttribute("aria-expanded", String(!mapFolded));
+    }
+    // Labels are placed from real rectangles, so the map is redrawn when it returns.
+    const towns = $("#map-towns");
+    if (!mapFolded && towns && towns.childElementCount) renderMap();
+    if (remember) {
+      try {
+        global.localStorage.setItem(MAP_FOLD_KEY, mapFolded ? "1" : "0");
+      } catch (error) {
+        /* a preference, never load-bearing */
+      }
+    }
+  }
+
   // Every city within a thumb's reach of the tap, nearest first. Distances are
   // screen pixels — a phone thumb reaches about 32px, a mouse 26px.
   function townsAtPoint(event) {
@@ -2000,6 +2034,15 @@
     mapEl.addEventListener("pointerup", endPeek);
     mapEl.addEventListener("pointercancel", endPeek);
 
+    // Both ends of the fold call the same switch. Guarded for a cached older page.
+    for (const button of [$("#btn-map-hide"), $("#btn-map-show")]) {
+      if (!button) continue;
+      button.addEventListener("click", () => {
+        setMapFolded(!mapFolded, true);
+        haptic(8);
+      });
+    }
+
     // Guarded so an index.html cached from before the picker existed still boots.
     const newLine = $("#btn-new-line");
     if (newLine) newLine.addEventListener("click", () => openRoutePicker());
@@ -2045,6 +2088,7 @@
   function start() {
     Game.init();
     wire();
+    setMapFolded(storedMapFold(), false);
     setTab("network");
     renderAll();
 

@@ -60,6 +60,8 @@
   <main class="layout">
     <section class="map-panel">
       <div class="map-head">
+        <button id="btn-map-show" class="btn btn-small btn-map-show" type="button" aria-expanded="false"
+          aria-controls="map" title="Show the world map">▾ Show map</button>
         <p id="map-hint" class="map-hint">Click a city to start a route.</p>
         <div class="map-chip" id="map-chip">0 lines</div>
         <button id="btn-zoom" class="btn btn-small btn-zoom" type="button" aria-pressed="false" aria-label="Zoom in on the selected city" title="Zoom in on the selected city">⤢</button>
@@ -67,6 +69,8 @@
       </div>
 
       <div class="map-wrap">
+        <button id="btn-map-hide" class="btn btn-map-hide" type="button" aria-expanded="true"
+          aria-controls="map" title="Fold the map away and give the space to your lines">Hide map</button>
         <svg id="map" viewBox="0 0 1000 501" preserveAspectRatio="xMidYMid meet" role="group" aria-label="World map of your freight network">
           <defs>
             <radialGradient id="sea" cx="50%" cy="42%" r="78%">
