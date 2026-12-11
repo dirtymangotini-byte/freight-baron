@@ -48,9 +48,14 @@
 
     <div class="topbar-actions">
       <button id="btn-prestige" class="btn btn-ghost" type="button" title="Reset your network for permanent shares">Go Public</button>
-      <button id="btn-reset" class="btn btn-icon" type="button" title="Erase save">⟲</button>
+      <button id="btn-reset" class="btn btn-icon" type="button" title="Erase save" aria-label="Erase save">⟲</button>
     </div>
   </header>
+
+  <div class="goalbar" id="goalbar">
+    <span class="goalbar-label">Next goal</span>
+    <span class="goalbar-text" id="goal-text">Open your first line.</span>
+  </div>
 
   <main class="layout">
     <section class="map-panel">
@@ -119,6 +124,7 @@
 <div id="toasts" class="toasts" aria-live="polite"></div>
 <div id="modal-root"></div>
 
+<script src="assets/format.js"></script>
 <script src="assets/data.js"></script>
 <script src="assets/world.js"></script>
 <script src="assets/game.js"></script>

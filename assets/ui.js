@@ -7,7 +7,8 @@
   const Game = global.Game;
 
   const $ = (selector) => document.querySelector(selector);
-  const UNITS = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc"];
+  // Every figure on screen comes from one formatter, so cash, prices and rates agree.
+  const { money, price, perSecond, formatKm, duration, waitWords } = global.FB_FORMAT;
   const narrowScreen = global.matchMedia
     ? global.matchMedia("(max-width: 900px)")
     : { matches: false };
@@ -45,49 +46,6 @@
   let peekHintTimer = 0;
 
   /* --------------------------------------------------------- formatting */
-
-  function money(value) {
-    if (!Number.isFinite(value)) return "$∞";
-    const negative = value < 0;
-    let n = Math.abs(value);
-    const sign = negative ? "-" : "";
-
-    if (n < 1000) return `${sign}$${Math.floor(n)}`;
-
-    let unit = 0;
-    while (n >= 1000 && unit < UNITS.length - 1) {
-      n /= 1000;
-      unit += 1;
-    }
-    const digits = n >= 100 ? 0 : n >= 10 ? 1 : 2;
-    return `${sign}$${n.toFixed(digits)}${UNITS[unit]}`;
-  }
-
-  function price(value) {
-    if (!Number.isFinite(value)) return "$∞";
-    if (value >= 1000) return money(value);
-    return `$${value.toFixed(value < 10 ? 2 : 0)}`;
-  }
-
-  function perSecond(value) {
-    if (value >= 1000) return `${money(value)}/s`;
-    if (value >= 100) return `$${value.toFixed(0)}/s`;
-    if (value >= 10) return `$${value.toFixed(1)}/s`;
-    return `$${value.toFixed(2)}/s`;
-  }
-
-  function formatKm(km) {
-    return Math.round(km).toLocaleString("en-US");
-  }
-
-  function duration(seconds) {
-    const total = Math.max(0, Math.round(seconds));
-    const hours = Math.floor(total / 3600);
-    const minutes = Math.floor((total % 3600) / 60);
-    if (hours > 0) return `${hours}h ${minutes}m`;
-    if (minutes > 0) return `${minutes}m ${total % 60}s`;
-    return `${total}s`;
-  }
 
   function cargoName(id) {
     return CARGO[id] ? CARGO[id].name : id;
@@ -379,7 +337,7 @@
 
         const markers = legIndex === 0 ? Math.min(3, route.vehicles.length) : 0;
         if (markers) {
-          markup += '<g class="route-vehicles">';
+          markup += '<g class="vehicle-dots">';
           for (let i = 0; i < markers; i += 1) {
             const begin = -(dur / markers) * i;
             markup += `<circle r="3.2" fill="${tier.color}" opacity="0.95">
@@ -603,8 +561,8 @@
     const supply = est.starved
       ? `<em class="row-note">starved — ${est.supply.toFixed(1)}/s</em>`
       : `<em class="row-note">${Math.round(est.units)} units · ${price(est.units ? est.perRun : 0)}/run</em>`;
-    const per = rate > 0 ? ` <em class="row-note">${perSecond(rate)}</em>` : "";
-    return `<div class="row"><span>${label}</span><strong>${cargoIcon(flow.cargo)} ${cargoName(
+    const per = rate > 0 ? ` <em class="row-note">· ${perSecond(rate)}</em>` : "";
+    return `<div class="row row-stack"><span>${label}</span><strong>${cargoIcon(flow.cargo)} ${cargoName(
       flow.cargo
     )} ${arrow} ${Game.town(flow.to).name}${rival}${supply}${per}</strong></div>`;
   }
@@ -628,7 +586,7 @@
       title: `${info.a.name} ↔ ${info.b.name}`,
       body: `<div class="rows">
           <div class="row"><span>Distance</span><strong>${formatKm(info.km)} km</strong></div>
-          <div class="row"><span>Markets</span><strong>${info.a.name} +${Math.round(
+          <div class="row row-stack"><span>Markets</span><strong>${info.a.name} +${Math.round(
             Game.growthOf(info.a.id) * 100
           )}% · ${info.b.name} +${Math.round(Game.growthOf(info.b.id) * 100)}%</strong></div>
           <div class="row"><span>Round trip</span><strong>${duration(roundTrip)}</strong></div>
@@ -745,13 +703,12 @@
     const tier = TIERS[Game.bestTierIndex()];
     const multiplier = Game.globalMultiplier();
     return `<div class="section-label">Fleet</div>
-      <div class="route-card" style="padding:10px 12px">
-        <div class="route-names" style="font-size:12.5px">
+      <div class="route-card card-tight">
+        <div class="fleet-line">
           <span class="chip"><span class="chip-icon">${tier.icon}</span>${tier.name}</span>
-          <span class="route-arrow">·</span>
-          <span style="color:var(--muted);font-weight:500">${money(tier.cost)} · ${tier.capacity} units · ${tier.speed} km/s</span>
+          <span class="route-spec">${money(tier.cost)} · ${tier.capacity} units · ${tier.speed} km/s</span>
         </div>
-        <div class="route-note">Freight rate multiplier ×${multiplier.toFixed(2)} · research and shares both count.</div>
+        <p class="route-note">Freight rate multiplier ×${multiplier.toFixed(2)} · research and shares both count.</p>
       </div>`;
   }
 
@@ -800,6 +757,22 @@
     for (const node of [$("#map-chip"), $("#map-stats")]) {
       if (node) node.textContent = text;
     }
+    paintGoal();
+  }
+
+  // The next permanent bonus sits under the header on every tab, so a player never
+  // has to hunt for what to do next. Only rewritten when the goal itself changes.
+  let goalText = "";
+  function paintGoal() {
+    const node = $("#goal-text");
+    if (!node) return;
+    const goal = Game.nextMilestone();
+    const text = goal
+      ? `${goal.desc} <b>+${Math.round(goal.bonus * 100)}%</b> rates`
+      : `Every bonus is earned · <b>+${Math.round((Game.milestoneMultiplier() - 1) * 100)}%</b> from goals`;
+    if (text === goalText) return;
+    goalText = text;
+    node.innerHTML = text;
   }
 
   function ratingWord(cityId) {
@@ -858,9 +831,10 @@
       const dock = waiting > 0 ? `${waiting} waiting` : "dock empty";
       return `<li class="stop-row" data-testid="stop-row">
         <span class="stop-index">${index + 1}</span>
-        <span class="stop-name">${station.name}<em title="Station rating ${rating}">${cargo} · ${dock} · ${perSecond(
+        <span class="stop-name">${station.name}</span>
+        <em class="stop-detail" title="Station rating ${rating}">${cargo} · ${dock} · <span class="stop-leg">${perSecond(
           leg ? leg.rate : 0
-        )} · ${ratingWord(cityId)}</em></span>
+        )} · </span>${ratingWord(cityId)}</em>
         <span class="stop-actions">
           <button class="btn btn-small stop-btn" type="button" data-action="stop-up" data-route="${route.id}"
             data-index="${index}" aria-label="Move ${station.name} earlier" ${index === 0 ? "disabled" : ""}>↑</button>
@@ -950,7 +924,7 @@
         <span class="sep"></span>
         <span>${next === "loading" ? "loading" : `next ${next}`}</span>
       </div>
-      <div class="route-vehicles">${chips}</div>
+      <div class="fleet-chips">${chips}</div>
       ${stopList(route, info)}
       <div class="route-actions">
         <button class="btn btn-primary btn-small" type="button" data-action="buy" data-route="${route.id}"
@@ -1021,11 +995,8 @@
       subsidyCard() +
       `<div class="quick-bar">
         <button class="btn btn-small" type="button" data-action="best-buy">${bestBuyLabel(best)}</button>
-        ${nextGoalLine()}
       </div>` +
-      `<div class="section-label"><span>${routes.length} line${routes.length === 1 ? "" : "s"} · <span data-average>${perSecond(
-        Game.incomePerSecond()
-      )}</span> average</span></div>` +
+      `<div class="section-label"><span>${routes.length} line${routes.length === 1 ? "" : "s"}</span></div>` +
       routes.map(routeCard).join("") +
       tierBanner();
 
@@ -1079,13 +1050,6 @@
     return cheapest;
   }
 
-  function waitWords(need) {
-    if (!(need > 0)) return "ready now";
-    const income = Game.incomePerSecond();
-    if (!(income > 0)) return "waiting for income";
-    return `in about ${duration(need / income)}`;
-  }
-
   // The one button either names the best purchase or says what it is waiting for.
   function bestBuyLabel(best) {
     if (best) return `⚡ Best buy · ${TIERS[best.tier].name} ${money(best.cost)}`;
@@ -1094,7 +1058,7 @@
     if (!next) return "⚡ Best buy · nothing to buy";
     const need = Math.max(0, next.cost - Game.state.cash);
     if (need < 1) return `⚡ Best buy · ${TIERS[next.tier].name} ${money(next.cost)}`;
-    return `⚡ Best buy · ${money(need)} more ${waitWords(need)}`;
+    return `⚡ Best buy · ${money(need)} more ${waitWords(need, Game.incomePerSecond())}`;
   }
 
   // The quick bar's text depends on cash, which moves every tick. It is only rebuilt when
@@ -1112,13 +1076,6 @@
     if (!Game.state.routes.length) return;
     const next = nextBuy();
     if (next && cash >= next.cost) renderNetwork();
-  }
-
-  // The next permanent goal, on the panel a player actually looks at.
-  function nextGoalLine() {
-    const goal = Game.nextMilestone();
-    if (!goal) return `<p class="next-goal">Every goal on the board is earned.</p>`;
-    return `<p class="next-goal">Next goal · ${goal.desc} <b>+${Math.round(goal.bonus * 100)}%</b> rates</p>`;
   }
 
   // The line whose next vehicle buys the most income per dollar.
@@ -1168,11 +1125,6 @@
   function syncCards() {
     paintCounts();
     if (activeTab !== "network" || !routeRefs.size) return;
-    const average = $("#panel-network [data-average]");
-    if (average) {
-      const text = perSecond(Game.incomePerSecond());
-      if (average.textContent !== text) average.textContent = text;
-    }
 
     for (const id of observeAll ? routeRefs.keys() : visibleRoutes) {
       const refs = routeRefs.get(id);
@@ -1317,31 +1269,28 @@
     if (info.active) {
       const loan = info.active;
       const short = Math.max(0, loan.owed - Game.state.cash);
-      return `<div class="route-card" style="padding:10px 12px">
-        <div class="rows" style="font-size:12px;display:flex;flex-direction:column;gap:5px">
-          <div class="row" style="display:flex;justify-content:space-between"><span>${loan.name}</span>
-            <strong>${money(loan.owed)} owed</strong></div>
-          <div class="row" style="display:flex;justify-content:space-between"><span>Fee so far</span>
-            <strong>${price(loan.feeSoFar)} of ${money(loan.feeAmount)}</strong></div>
-        </div>
-        <div class="route-note">The fee grows by ${price(loan.growsPerSecond)} every second across
-          ${Math.round(loan.termSeconds / 60)} min, then stops. Repay early and you pay less.</div>
-        <button class="btn btn-small btn-block" type="button" data-action="repay-loan"
-          ${short > 0 ? "disabled" : ""} style="margin-top:8px">${
+      return `<div class="route-card card-tight">
+        <div class="fact-row"><span>${loan.name}</span><strong>${money(loan.owed)} owed</strong></div>
+        <div class="fact-row"><span>Fee so far</span>
+          <strong>${price(loan.feeSoFar)} of ${money(loan.feeAmount)}</strong></div>
+        <p class="route-note">The fee grows by ${price(loan.growsPerSecond)} every second across
+          ${Math.round(loan.termSeconds / 60)} min, then stops. Repay early and you pay less.</p>
+        <button class="btn btn-block ${short > 0 ? "" : "btn-primary"}" type="button" data-action="repay-loan"
+          ${short > 0 ? "disabled" : ""}>${
             short > 0 ? `Need ${money(short)} more` : `Repay ${money(loan.owed)}`
           }</button>
       </div>`;
     }
-    return `<div class="route-card" style="padding:10px 12px">
-      <div class="route-note">Borrow cash now and repay it here. One loan at a time, and the fee
-        grows across the term, so repaying early costs less.</div>
-      ${info.offers
+    return `<div class="route-card card-tight">
+      <p class="route-note">Borrow cash now and repay it here. One loan at a time, and the fee
+        grows across the term, so repaying early costs less.</p>
+      <div class="offer-stack">${info.offers
         .map(
           (offer) => `<button class="btn btn-small btn-block" type="button" data-action="take-loan"
-            data-loan="${offer.id}" style="margin-top:6px">${offer.name} · ${money(offer.amount)} · fee
+            data-loan="${offer.id}">${offer.name} · ${money(offer.amount)} · fee
             ${money(offer.feeAmount)} by ${Math.round(offer.termSeconds / 60)} min</button>`
         )
-        .join("")}
+        .join("")}</div>
     </div>`;
   }
 
@@ -1379,10 +1328,10 @@
         <span class="milestone-desc">${m.desc}</span>
       </div>`;
     }).join("");
-    return `<div class="route-card milestone-card">
+    return `<div class="route-card card-tight">
         <div class="milestone-grid">${badges}</div>
-        <div class="route-note">${earned} of ${MILESTONES.length} earned · +${bonus}% permanent freight
-          rates on top of research and shares. Milestones survive going public.</div>
+        <p class="route-note">${earned} of ${MILESTONES.length} earned · +${bonus}% permanent freight
+          rates on top of research and shares. Milestones survive going public.</p>
       </div>`;
   }
 
@@ -1392,11 +1341,11 @@
       .sort((x, y) => y.growth - x.growth)
       .slice(0, 6);
     if (!rows.length) {
-      return `<div class="route-card" style="font-size:12px;color:var(--muted)">
-        No city has grown yet. Deliveries — freight or passengers — develop the town that receives
-        them: a bigger market, more demand, more passengers. Growth is permanent.</div>`;
+      return `<div class="route-card card-tight">
+        <p class="route-note">No city has grown yet. Deliveries — freight or passengers — develop
+        the town that receives them: a bigger market, more demand, more passengers. Growth is permanent.</p></div>`;
     }
-    return `<div class="route-card" style="padding:10px 12px">
+    return `<div class="route-card card-tight">
       ${rows
         .map(
           ({ t, growth }) => `<div class="dev-row">
@@ -1424,13 +1373,13 @@
 
     panel.innerHTML = `
       <div class="stat-grid">
-        <div class="stat-box"><span class="k">Cash</span><span class="v">${money(s.cash)}</span></div>
-        <div class="stat-box"><span class="k">Average</span><span class="v">${perSecond(
+        <div class="stat-box is-accent"><span class="k">Cash</span><span class="v">${money(s.cash)}</span></div>
+        <div class="stat-box"><span class="k">Income</span><span class="v">${perSecond(
           Game.incomePerSecond()
         )}</span></div>
-        <div class="stat-box"><span class="k">Upkeep</span><span class="v">−${perSecond(
-          Game.upkeepPerSecond()
-        )}</span></div>
+        <div class="stat-box"><span class="k">Upkeep</span><span class="v">${
+          Game.upkeepPerSecond() > 0 ? "−" : ""
+        }${perSecond(Game.upkeepPerSecond())}</span></div>
         <div class="stat-box"><span class="k">Net</span><span class="v">${perSecond(
           Game.netIncomePerSecond()
         )}</span></div>
@@ -1443,10 +1392,10 @@
       </div>
 
       <div class="section-label">Rivals</div>
-      <div class="route-card" style="padding:10px 12px">
+      <div class="route-card card-tight">
         ${rivalSummary()}
-        <div class="route-note">They creep onto lanes you do not serve. Delivering pushes them back.
-        ${lost > 0.5 ? `They are skimming about <b>${perSecond(lost)}</b> from your lanes.` : ""}</div>
+        <p class="route-note">They creep onto lanes you do not serve. Delivering pushes them back.
+        ${lost > 0.5 ? `They are skimming about <b>${perSecond(lost)}</b> from your lanes.` : ""}</p>
       </div>
 
       <div class="section-label">Company money</div>
@@ -1465,17 +1414,11 @@
         <h3>Go public</h3>
         <p>Float the company to convert this run's revenue into shares. Shares are permanent, add
           +8% freight rates each, and pay for the office. Lines, cash and research reset.</p>
-        <div class="rows" style="font-size:12px;display:flex;flex-direction:column;gap:6px;margin-bottom:10px">
-          <div class="row" style="display:flex;justify-content:space-between">
-            <span>Revenue this run</span><strong>${money(s.totalEarned)} / ${money(preview.threshold)}</strong>
-          </div>
-          <div class="row" style="display:flex;justify-content:space-between">
-            <span>Shares on offer</span><strong>${preview.gained}</strong>
-          </div>
-          <div class="row" style="display:flex;justify-content:space-between">
-            <span>Multiplier</span><strong>×${preview.multNow.toFixed(2)} → ×${preview.multAfter.toFixed(2)}</strong>
-          </div>
-        </div>
+        <div class="fact-row"><span>Revenue this run</span>
+          <strong>${money(s.totalEarned)} / ${money(preview.threshold)}</strong></div>
+        <div class="fact-row"><span>Shares on offer</span><strong>${preview.gained}</strong></div>
+        <div class="fact-row"><span>Multiplier</span>
+          <strong>×${preview.multNow.toFixed(2)} → ×${preview.multAfter.toFixed(2)}</strong></div>
         <button class="btn btn-block ${preview.available ? "btn-primary" : ""}" type="button" id="ledger-prestige"
           ${preview.available ? "" : "disabled"}>${
             preview.available ? `Go public · +${preview.gained} shares` : `Needs ${money(preview.threshold - s.totalEarned)} more`
@@ -1483,19 +1426,19 @@
       </div>
 
       <div class="section-label">Save data</div>
-      <div class="route-card" style="font-size:12px;color:var(--muted)">
+      <div class="route-card card-tight">
         <div class="save-actions">
           <button class="btn btn-small" type="button" data-action="export-save">Export save</button>
           <button class="btn btn-small" type="button" data-action="import-save">Import save</button>
         </div>
-        <div class="route-note">Export copies one paste-ready line. Keep it somewhere safe before reinstalling the app.</div>
+        <p class="route-note">Export copies one paste-ready line. Keep it somewhere safe before reinstalling the app.</p>
       </div>
 
       <div class="section-label">Company</div>
-      <div class="route-card" style="font-size:12px;color:var(--muted)">
-        Lines opened: ${s.stats.routesBuilt} · Vehicles bought: ${s.stats.vehicles} · IPOs: ${
-          s.stats.prestiges
-        } · Subsidies: ${s.stats.subsidies}
+      <div class="route-card card-tight">
+        <p class="route-note">Lines opened: ${s.stats.routesBuilt} · Vehicles bought: ${
+          s.stats.vehicles
+        } · IPOs: ${s.stats.prestiges} · Subsidies: ${s.stats.subsidies}</p>
       </div>`;
   }
 
@@ -1503,7 +1446,8 @@
 
   function syncNumbers() {
     const s = Game.state;
-    const income = Game.incomePerSecond();
+    // What the till actually gains: the fleet's rate after running costs.
+    const income = Game.netIncomePerSecond();
 
     const cash = $("#stat-cash");
     if (cash) cash.textContent = money(s.cash);
@@ -1618,9 +1562,9 @@
       const next = nextBuy();
       toast(
         next
-          ? `Nothing affordable yet — ${money(Math.max(0, next.cost - Game.state.cash))} more for the next ${
+          ?             `Nothing affordable yet — ${money(Math.max(0, next.cost - Game.state.cash))} more for the next ${
               TIERS[next.tier].name
-            }, ${waitWords(next.cost - Game.state.cash)}.`
+            }, ${waitWords(next.cost - Game.state.cash, Game.incomePerSecond())}.`
           : "Open a line first — then there is something to buy.",
         "bad"
       );
@@ -1841,8 +1785,8 @@
       body: `<p>You run a freight company on a world map. Every city makes one thing and wants
         others: a farm sends food, a mine sends ore, a factory sends goods. A line carries whatever
         its two ends trade.</p>
-        <p><b>First move:</b> click a city with a farm, mine or factory, then a city that wants its
-        cargo — or press <b>+ New line</b> and pick two.</p>
+        <p><b>First move:</b> pick a city with a farm, mine or factory, then a city that wants its
+        cargo — or press <b>+ New line</b> and choose two.</p>
         <p>Close the tab and the fleet keeps earning: 60% of income, for up to 4 hours.</p>`,
       actions: [{ label: "Start hauling", variant: "primary" }],
       onClose: () => Game.dismissWelcome(),

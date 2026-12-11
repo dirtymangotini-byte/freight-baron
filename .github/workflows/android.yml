@@ -82,10 +82,13 @@ jobs:
           tag_name: android-latest
           name: Freight Baron — Android APK
           body: |
-            Build of Freight Baron for Android 8.0 (API 26) and newer, signed with the project's
-            own stable key, so a new build installs over the old one and keeps your save.
+            Build 1.${{ github.run_number }} — interface refresh: larger figures, a next-goal
+            bar under the header, and cards laid out for one hand. Game balance is unchanged.
 
-                        Install `freight-baron.apk` on your phone (allow installing from unknown sources).
+            Freight Baron for Android 8.0 (API 26) and newer, signed with the project's own
+            stable key, so a new build installs over the old one and keeps your save.
+
+            Install `freight-baron.apk` on your phone (allow installing from unknown sources).
             The app runs entirely offline and keeps your save on the device.
 
             The signing key was replaced on 2026-12-09. An app installed from a build before that

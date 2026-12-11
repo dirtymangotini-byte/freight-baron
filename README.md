@@ -184,6 +184,7 @@ Everything needed is committed at the repository root.
 ```
 index.html              markup, map canvas, panels
 assets/styles.css       theme and layout
+assets/format.js        one set of rules for cash, prices, rates and durations
 assets/data.js          cities, industries, cargo chains, rivals, office, tiers, research, milestones, tuning
 assets/world.js           baked Natural Earth coastline for the map
 assets/game.js            economy, save/load, prestige

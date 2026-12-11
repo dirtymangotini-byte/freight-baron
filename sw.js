@@ -1,11 +1,12 @@
 /* Freight Baron — offline shell.
    Network first, so a deploy is never served stale while you are online;
    the cache is the fallback, so the game still opens with no signal. */
-const CACHE = "freight-baron-v3";
+const CACHE = "freight-baron-v4";
 const SHELL = [
   "./index.html",
   "./manifest.webmanifest",
   "./assets/styles.css",
+  "./assets/format.js",
   "./assets/data.js",
   "./assets/world.js",
   "./assets/game.js",
