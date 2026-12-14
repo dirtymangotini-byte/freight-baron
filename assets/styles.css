@@ -1459,6 +1459,9 @@ button {
   letter-spacing: 0.02em;
   box-shadow: 0 8px 20px -12px #000;
   animation: toast-in 160ms ease-out;
+  /* The banner takes the tap itself. With `none` here the tap fell through to the
+     fold chevron and `+ Line` under the banner, so a control you cannot see moved. */
+  pointer-events: auto;
 }
 
 .toast.is-bad {

@@ -108,22 +108,43 @@
 
   /* -------------------------------------------------------------- toasts */
 
+  // One banner at a time, in the order the messages arrive. A stack of banners would
+  // push the newest one down the chart and show the header through the older, fading
+  // one, so the rest wait in a queue: two milestones unlocked in one tick both get read.
+  const toastQueue = [];
+  let toastBusy = false;
+
   function toast(message, kind) {
+    if (!message) return;
+    toastQueue.push({ message, kind });
+    showNextToast();
+  }
+
+  function showNextToast() {
+    if (toastBusy) return;
     const host = $("#toasts");
-    if (!host) return;
-    // One banner at a time: a stack would push the newest one down the chart and
-    // leave the older, fading one showing the header through it. Newest wins.
+    const next = toastQueue.shift();
+    if (!host || !next) return;
+    toastBusy = true;
+
     host.querySelectorAll(".toast").forEach((old) => old.remove());
     const node = document.createElement("div");
-    node.className = `toast${kind === "bad" ? " is-bad" : kind === "good" ? " is-good" : ""}`;
-    node.textContent = message;
+    node.className = `toast${next.kind === "bad" ? " is-bad" : next.kind === "good" ? " is-good" : ""}`;
+    node.textContent = next.message;
     host.appendChild(node);
+
+    // A message with others behind it holds for less, so a burst still reads quickly.
+    const hold = toastQueue.length ? 1400 : 2400;
     setTimeout(() => {
       node.style.transition = "opacity .25s, transform .25s";
       node.style.opacity = "0";
       node.style.transform = "translateY(-6px)";
-      setTimeout(() => node.remove(), 260);
-    }, 2400);
+      setTimeout(() => {
+        node.remove();
+        toastBusy = false;
+        showNextToast();
+      }, 260);
+    }, hold);
   }
 
   /* -------------------------------------------------------------- modals */

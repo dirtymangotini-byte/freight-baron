@@ -191,6 +191,12 @@ chart is the one band that is never a docket, so a message sits there on every t
 chart folded or open, and no docket row is ever covered. On a wide screen the banner keeps to
 the chart column, because the dockets sit beside it there.
 
+Two rules keep the banner honest. Messages **queue** and show one after another, because a
+stack of banners pushed the newest down the chart; when several milestones are earned in one
+tick, every one of them is read instead of only the last. The banner also **takes the tap**
+itself: while it covers the fold chevron and `+ Line`, a tap does nothing rather than press a
+control the player cannot see.
+
 ---
 
 ## 7. Review against the brief — what I changed
