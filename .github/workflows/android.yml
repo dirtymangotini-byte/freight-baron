@@ -76,27 +76,23 @@ jobs:
           path: freight-baron.apk
           if-no-files-found: error
 
+      # The notes live in the tree (android/release-notes.md), not in this file,
+      # so a build cannot go out with a paragraph written for an older one. This
+      # step adds the build number above them.
+      - name: Compose release notes
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          {
+            printf 'Build 1.%s\n\n' "$BUILD_NUMBER"
+            cat android/release-notes.md
+          } > release-notes.md
+
       - name: Publish to the android-latest release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-latest
           name: Freight Baron — Android APK
-          body: |
-            Build 1.${{ github.run_number }} — the screen rebuilt from scratch as a freight
-            waybill: the chart on top with its fold in the header, printed dockets for every
-            line, and one amber action at the bottom over the company's paper ticket (cash,
-            net rate, next goal) and three tabs in thumb reach. Game balance is unchanged and
-            existing saves load without a version bump.
-
-            Freight Baron for Android 8.0 (API 26) and newer, signed with the project's own
-            stable key, so a new build installs over the old one and keeps your save.
-
-            Install `freight-baron.apk` on your phone (allow installing from unknown sources).
-            The app runs entirely offline and keeps your save on the device.
-
-            The signing key was replaced on 2026-12-09. An app installed from a build before that
-            date must be uninstalled once (export your save in-game first); builds from now on
-            install over each other and keep the save.
-            
+          body_path: release-notes.md
           files: freight-baron.apk
           fail_on_unmatched_files: true

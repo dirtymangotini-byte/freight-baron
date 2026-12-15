@@ -152,7 +152,12 @@ date needs one uninstall (export the save first); builds since then install over
 2. `android/sync-web.sh` copies `index.html` and `assets/` into `android/app/src/main/assets/www/`
 3. Gradle builds `assembleDebug`
 4. the APK is uploaded as an action artifact and attached to the
-   [`android-latest` release](https://github.com/dirtymangotini-byte/freight-baron/releases/tag/android-latest)
+   [`android-latest` release](https://github.com/dirtymangotini-byte/freight-baron/releases/tag/android-latest),
+   whose notes are [android/release-notes.md](android/release-notes.md) with the build number
+   above them
+
+`android/release-notes.md` is the only place the release notes are written. Edit it in the same
+commit as any change players can see, so the notes on the release never describe an older build.
 
 `gradle assembleDebug` also needs `-PbuildNumber=<n>` when run by hand; without it the build is
 `versionCode 1`, which an existing install will refuse.
